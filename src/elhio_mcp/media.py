@@ -12,7 +12,7 @@ symlinks first and then checks containment against the configured roots, so
 
 Examples:
     ```python
-    from guard_mcp.media import describe_media, resolve_media_path
+    from elhio_mcp.media import describe_media, resolve_media_path
 
     path = resolve_media_path("photo.jpg")
     info = describe_media(path)
@@ -25,10 +25,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from guard_client import MediaInfo, UnsupportedMediaTypeError, probe_media
+from elhio import MediaInfo, UnsupportedMediaTypeError, probe_media
 
 from .errors import MediaAccessError
-from .settings import GuardMCPSettings, get_settings
+from .settings import ElhioMCPSettings, get_settings
 
 __all__ = ["describe_media", "resolve_media_path"]
 
@@ -70,7 +70,7 @@ def _is_contained(path: Path, root: Path) -> bool:
 
 
 def resolve_media_path(
-    raw_path: str, *, settings: Optional[GuardMCPSettings] = None
+    raw_path: str, *, settings: Optional[ElhioMCPSettings] = None
 ) -> Path:
     """
     Turn a caller-supplied path into a vetted absolute path.
@@ -86,7 +86,7 @@ def resolve_media_path(
 
     Raises:
         MediaAccessError: The path is empty, missing, not a regular file, outside the
-            configured roots, or larger than `GUARD_MCP_MAX_MEDIA_BYTES`.
+            configured roots, or larger than `ELHIO_MCP_MAX_MEDIA_BYTES`.
 
     Notes:
         The size is read from the directory entry rather than by opening the file,
@@ -120,7 +120,7 @@ def resolve_media_path(
             allowed = ", ".join(str(root) for root in roots)
             raise MediaAccessError(
                 f"Reading {resolved} is not allowed. This server only accepts media "
-                f"under: {allowed}. Move the file there, or set GUARD_MCP_MEDIA_ROOTS "
+                f"under: {allowed}. Move the file there, or set ELHIO_MCP_MEDIA_ROOTS "
                 "in the server environment."
             )
 
@@ -131,7 +131,7 @@ def resolve_media_path(
         raise MediaAccessError(
             f"{resolved} is {_format_size(size)}, over this server's limit of "
             f"{_format_size(settings.max_media_bytes)}. Raise "
-            "GUARD_MCP_MAX_MEDIA_BYTES or submit a smaller file."
+            "ELHIO_MCP_MAX_MEDIA_BYTES or submit a smaller file."
         )
 
     return resolved
@@ -148,7 +148,7 @@ def describe_media(path: Path) -> MediaInfo:
         The `MediaInfo` the client's header probe produced.
 
     Raises:
-        MediaAccessError: The file is not a media type the Guard API accepts. Failing
+        MediaAccessError: The file is not a media type the Elhio API accepts. Failing
             here saves an upload that the API would reject anyway.
     """
     try:

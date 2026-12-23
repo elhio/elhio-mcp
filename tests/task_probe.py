@@ -63,23 +63,23 @@ async def main() -> int:
     """
     workdir = Path(tempfile.mkdtemp())
     os.chdir(workdir)
-    for key in [k for k in os.environ if k.startswith(("GUARD_", "FASTMCP_"))]:
+    for key in [k for k in os.environ if k.startswith(("ELHIO_", "FASTMCP_"))]:
         del os.environ[key]
-    os.environ["GUARD_ENGINE"] = "local"
+    os.environ["ELHIO_ENGINE"] = "local"
     os.environ["FASTMCP_DOCKET_URL"] = "memory://"
 
+    from elhio.local import LocalRunner
     from fastmcp.client import Client
-    from guard_client.local import LocalRunner
 
-    from guard_mcp.server import create_server
-    from guard_mcp.settings import GuardMCPSettings, reset_settings
+    from elhio_mcp.server import create_server
+    from elhio_mcp.settings import ElhioMCPSettings, reset_settings
 
     LocalRunner._ensure_engine = lambda self: FakeEngine()
 
     media = workdir / "photo.png"
     media.write_bytes(png_bytes())
 
-    settings = GuardMCPSettings(
+    settings = ElhioMCPSettings(
         media_roots=[workdir], enable_tasks=True, mask_error_details=False
     )
     reset_settings(settings)

@@ -1,13 +1,13 @@
 """
 Serialization helpers shared by the tool modules.
 
-Two jobs: turn the client's pydantic models into plain JSON-ready dictionaries with
-the noise removed, and turn its `Page` objects into a page shape that tells an agent
+Two jobs: turn the client's pydantic models into plain JSON-ready dictionaries without
+their empty fields, and turn its `Page` objects into a page shape that tells an agent
 whether to ask for more.
 
 Examples:
     ```python
-    from guard_mcp.utils import to_page
+    from elhio_mcp.utils import to_page
 
     page = await client.spaces.list(limit=20)
     return to_page(page, skip=0)
@@ -18,31 +18,27 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, Optional
 
-from guard_client import MAX_LIMIT, PredictionDetail
+from elhio import MAX_LIMIT
 from pydantic import BaseModel
 
-from .schemas import ListPage, PredictionSummary, ResultItem
+from .schemas import ListPage
 
-__all__ = ["clamp_limit", "to_prediction_summary", "to_dict", "to_page"]
-
-#: Fields that are large, short lived, or meaningless to an agent.
-_NOISE_FIELDS = frozenset({"media_key", "media_url", "result_payload"})
+__all__ = ["clamp_limit", "to_dict", "to_page"]
 
 
 def to_dict(model: BaseModel, *, drop: Iterable[str] = ()) -> Dict[str, Any]:
     """
-    Render a model as a JSON-ready dictionary without empty or noisy fields.
+    Render a model as a JSON-ready dictionary without its empty fields.
 
     Args:
         model: Any pydantic model from the client.
-        drop: Extra field names to remove on top of the default noise fields.
+        drop: Field names to leave out.
 
     Returns:
-        The model's fields with `None` values, presigned URLs, and storage keys removed.
-        UUIDs and datetimes come out as strings, so the result is safe to return
-        straight from a tool.
+        The model's fields with `None` values removed. UUIDs and datetimes come out as
+        strings, so the result is safe to return straight from a tool.
     """
-    removed = _NOISE_FIELDS.union(drop)
+    removed = frozenset(drop)
     dumped = model.model_dump(mode="json", exclude_none=True)
     return {key: value for key, value in dumped.items() if key not in removed}
 
@@ -95,31 +91,3 @@ def clamp_limit(limit: Optional[int], *, default: int = 20) -> int:
     if limit is None:
         return default
     return max(1, min(int(limit), MAX_LIMIT))
-
-
-def to_prediction_summary(detail: PredictionDetail) -> PredictionSummary:
-    """
-    Summarize a stored prediction, including its results when it has them.
-
-    Args:
-        detail: The prediction as the API returned it.
-
-    Returns:
-        A `PredictionSummary`. `results` is empty while the prediction is still
-        processing, or when it failed before producing any.
-    """
-    payload = detail.result_payload
-    return PredictionSummary(
-        id=detail.id,
-        status=detail.status,
-        created_at=detail.created_at,
-        media_type=detail.media_type,
-        space_id=detail.space_id,
-        space_name=detail.space_name,
-        lab_id=detail.lab_id,
-        lab_name=detail.lab_name,
-        payed_tokens=detail.payed_tokens,
-        results=[ResultItem.from_item(item) for item in payload.results]
-        if payload
-        else [],
-    )

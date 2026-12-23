@@ -1,9 +1,9 @@
 [project]
-name = "guard-mcp-server"
-version = "0.0.2"
-description = "An MCP server that enables AI agents to analyze media for moderation via the Guard API"
+name = "elhio-mcp"
+version = "0.1.0"
+description = "An MCP server that lets AI agents moderate media and detect AI-generated content via the Elhio API"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{ name = "Elhio" }]
 keywords = [
@@ -26,7 +26,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -40,24 +39,23 @@ dependencies = [
     "fastmcp[tasks]>=4.1.1,<5",
     "fastmcp-slim[client,server]>=4.1.1,<5",
     "fastmcp-tasks>=4.1.1,<5",
-    "guard-client>=0.0.2",
+    "elhio>=0.1.1,<0.2",
     "httpx>=0.28.1,<1",
     "pydantic>=2.0",
     "pydantic-settings>=2.0",
 ]
 
 [project.optional-dependencies]
-local = ["guard-client[local]>=0.0.2"]
+local = ["elhio[local]>=0.1.1,<0.2"]
 
 [project.scripts]
-guard-mcp = "guard_mcp.server:main"
-guard-mcp-server = "guard_mcp.server:main"
+elhio-mcp = "elhio_mcp.server:main"
 
 [project.urls]
 Homepage = "https://elhio.com/"
-Repository = "https://github.com/elhio/guard-mcp-server"
-Issues = "https://github.com/elhio/guard-mcp-server/issues"
-Changelog = "https://github.com/elhio/guard-mcp-server/releases"
+Repository = "https://github.com/elhio/elhio-mcp"
+Issues = "https://github.com/elhio/elhio-mcp/issues"
+Changelog = "https://github.com/elhio/elhio-mcp/releases"
 
 [dependency-groups]
 dev = [
@@ -69,15 +67,15 @@ dev = [
 ]
 docs = [
     "griffe>=2.0.0",
-    "tomli>=2.0.0; python_version < '3.11'",
 ]
 
 [build-system]
-requires = ["hatchling"]
+# pinned, since the lockfile does not cover what builds the package
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/guard_mcp"]
+packages = ["src/elhio_mcp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -90,7 +88,7 @@ markers = [
 [tool.ruff]
 line-length = 88
 src = ["src", "tests"]
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.format]
 docstring-code-format = true
@@ -120,13 +118,13 @@ extend-immutable-calls = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D"]
 "scripts/**" = ["D101", "D102", "D103", "D107"]
-"src/guard_mcp/tools/**" = ["D417"]
-"src/guard_mcp/resources.py" = ["D417"]
+"src/elhio_mcp/tools/**" = ["D417"]
+"src/elhio_mcp/resources.py" = ["D417"]
 
 [tool.mypy]
-packages = ["guard_mcp"]
+packages = ["elhio_mcp"]
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["guard_local", "guard_local.*", "fastmcp_tasks", "fastmcp_tasks.*"]
+module = ["elhio_local", "elhio_local.*", "fastmcp_tasks", "fastmcp_tasks.*"]
 ignore_missing_imports = true

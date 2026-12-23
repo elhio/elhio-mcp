@@ -1,5 +1,5 @@
 """
-The Guard MCP server: construction, wiring, and the command line entry point.
+The Elhio MCP server: construction, wiring, and the command line entry point.
 
 The `create_server` function is the single place that assembles everything. Tests build
 their own instance from it and drive it over an in-memory transport; the console script
@@ -7,13 +7,13 @@ builds one and runs it over stdio or HTTP.
 
 The instructions handed to the server matter more than they look. They are the only
 thing a model reads before deciding how to use these tools, so they state the three
-rules it cannot guess: media is a local path, scores run 0 to 100, and a score is a
-measurement rather than a verdict.
+rules it cannot guess: media is a local path, scores run 0 to 100 and come with
+Elhio's verdict, and what to do with the media is for a person to decide.
 
 Examples:
     ```bash
-    guard-mcp                                # stdio, for a locally spawned server
-    guard-mcp --transport http --port 9000   # networked
+    elhio-mcp                                # stdio, for a locally spawned server
+    elhio-mcp --transport http --port 9000   # networked
     ```
 """
 
@@ -28,37 +28,42 @@ from fastmcp import FastMCP
 
 from . import resources
 from .middleware import build_middleware
-from .settings import GuardMCPSettings, get_settings
+from .settings import ElhioMCPSettings, get_settings
 from .tools import register_all
 
 __all__ = ["create_server", "main"]
 
 INSTRUCTIONS = """
-Visual content analysis through the Guard API. Use these tools to measure how strongly
-an image or video matches AI-generated, violent, or sexually explicit content before
-publishing, storing, or acting on it.
+Elhio checks images and videos for AI-generated, violent, and sexually explicit
+content. Use these tools to let Elhio check a file before publishing, storing, or
+acting on it.
 
 Start with analyze_media. It takes the path of a media file on the machine running this
 server, not a URL and not inline data, and the file must sit inside a directory this
-server is configured to read. Read the guard://config resource to see which directories
+server is configured to read. Read the elhio://config resource to see which directories
 those are.
 
-It returns one result per detection target, each with a score from 0 to 100 where higher
-means more strongly detected, plus the highest of those scores. A score is a
-measurement, not a decision: these tools report what the models found and do not
-classify media as acceptable or unacceptable.
+It returns one score per detection target. Each names its target, gives a score from 0
+to 100 where higher means more strongly detected, and carries a label with Elhio's
+verdict on that target, such as "AI-generated or manipulated" or "Authentic". Report
+the score and the label together as what Elhio found. What to do with the media is for
+a person to decide: these tools do not approve or reject anything.
 
-A cloud analysis can take a minute for a video. analyze_media can run as a background
-task, so a client that asks for one gets a handle straight away and collects the result
-when it is ready, rather than waiting. If the wait times out either way, the error names
-a prediction id: call get_prediction with it later to collect the result.
+A result from the API also carries signed links: picture_url is the heatmap of what
+Elhio noticed, overlays lists every overlay Elhio made, and media_url is the stored
+media. The links expire, so pass them on rather than keeping them.
+
+An analysis through the API can take a minute for a video. analyze_media can run as a
+background task, so a client that asks for one gets a handle straight away and collects
+the result when it is ready, rather than waiting. If the wait times out either way, the
+error names a prediction id: call get_prediction with it later to collect the result.
 
 Use estimate_tokens first when cost matters. Use submit_feedback when a human has
 established that a score was wrong.
 """
 
 
-def create_server(settings: Optional[GuardMCPSettings] = None) -> FastMCP:
+def create_server(settings: Optional[ElhioMCPSettings] = None) -> FastMCP:
     """
     Build a fully wired server instance.
 
@@ -72,7 +77,7 @@ def create_server(settings: Optional[GuardMCPSettings] = None) -> FastMCP:
     settings = settings or get_settings()
 
     mcp: FastMCP = FastMCP(
-        name="guard",
+        name="elhio",
         instructions=INSTRUCTIONS.strip(),
         version=_version(),
         middleware=build_middleware(settings),
@@ -86,13 +91,13 @@ def create_server(settings: Optional[GuardMCPSettings] = None) -> FastMCP:
     return mcp
 
 
-def _register_tasks_extension(mcp: FastMCP, settings: GuardMCPSettings) -> None:
+def _register_tasks_extension(mcp: FastMCP, settings: ElhioMCPSettings) -> None:
     """
     Enable background task execution, when the tasks package is installed.
 
     Args:
         mcp: The server to register the extension on.
-        settings: Supplies the task backend, read from `GUARD_MCP_DOCKET_*`.
+        settings: Supplies the task backend, read from `ELHIO_MCP_DOCKET_*`.
 
     Notes:
         Tools declared with `task=TaskConfig(mode="optional")` still run, synchronously,
@@ -106,7 +111,7 @@ def _register_tasks_extension(mcp: FastMCP, settings: GuardMCPSettings) -> None:
     try:
         from fastmcp_tasks import TasksExtension
     except ImportError:  # pragma: no cover
-        logging.getLogger("guard_mcp").warning(
+        logging.getLogger("elhio_mcp").warning(
             "fastmcp-tasks is not installed; analyze_media will run synchronously."
         )
         return
@@ -131,7 +136,7 @@ def _version() -> str:
     return __version__
 
 
-def _configure_logging(settings: GuardMCPSettings) -> None:
+def _configure_logging(settings: ElhioMCPSettings) -> None:
     """
     Send this server's logs to stderr.
 
@@ -161,13 +166,13 @@ def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     """
     settings = get_settings()
     parser = argparse.ArgumentParser(
-        description="MCP server for Guard visual content moderation.",
+        description="MCP server that lets AI agents check media with Elhio.",
     )
     parser.add_argument(
         "--transport",
         choices=("stdio", "http"),
         default=settings.transport,
-        help="How to listen. Defaults to GUARD_MCP_TRANSPORT, or stdio.",
+        help="How to listen. Defaults to ELHIO_MCP_TRANSPORT, or stdio.",
     )
     parser.add_argument(
         "--host", default=settings.host, help="Bind address for the http transport."

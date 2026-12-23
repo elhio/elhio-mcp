@@ -11,14 +11,14 @@ Four concerns, ordered from outside in:
 3. Rate limiting, in two tiers. A global ceiling covers every message; a much tighter
    budget covers the tools that create billable predictions, because an agent in a retry
    loop can otherwise spend real money quickly.
-4. Guard error translation, innermost, so `guard_client` exceptions become messages an
+4. Elhio error translation, innermost, so `elhio` exceptions become messages an
    agent can act on before anything more generic sees them.
 
 Examples:
     ```python
-    from guard_mcp.middleware import build_middleware
+    from elhio_mcp.middleware import build_middleware
 
-    mcp = FastMCP("guard", middleware=build_middleware(settings))
+    mcp = FastMCP("elhio", middleware=build_middleware(settings))
     ```
 """
 
@@ -27,6 +27,7 @@ from __future__ import annotations
 import logging
 from typing import Any, List, Sequence
 
+from elhio import ElhioError
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.middleware.error_handling import ErrorHandlingMiddleware
@@ -36,25 +37,24 @@ from fastmcp.server.middleware.rate_limiting import (
     TokenBucketRateLimiter,
 )
 from fastmcp.server.middleware.timing import TimingMiddleware
-from guard_client import GuardError
 
 from .errors import to_tool_error
-from .settings import GuardMCPSettings
+from .settings import ElhioMCPSettings
 
 __all__ = [
     "PredictionRateLimitMiddleware",
-    "GuardErrorHandlingMiddleware",
-    "GuardErrorMiddleware",
+    "ElhioErrorHandlingMiddleware",
+    "ElhioErrorMiddleware",
     "build_middleware",
 ]
 
-logger = logging.getLogger("guard_mcp")
+logger = logging.getLogger("elhio_mcp")
 
 #: Tools that create a billable prediction, and so deserve their own budget.
 BILLABLE_TOOLS = frozenset({"analyze_media"})
 
 
-class GuardErrorHandlingMiddleware(ErrorHandlingMiddleware):
+class ElhioErrorHandlingMiddleware(ErrorHandlingMiddleware):
     """
     FastMCP's error handler, with deliberate tool errors left intact.
 
@@ -92,9 +92,9 @@ class GuardErrorHandlingMiddleware(ErrorHandlingMiddleware):
         return super()._transform_error(error, context)
 
 
-class GuardErrorMiddleware(Middleware):
+class ElhioErrorMiddleware(Middleware):
     """
-    Turns `guard_client` exceptions into `ToolError` messages an agent can act on.
+    Turns `elhio` exceptions into `ToolError` messages an agent can act on.
 
     This sits closest to the tool so it sees the original exception, with its status
     code and prediction id intact, before any generic handler flattens it.
@@ -114,13 +114,13 @@ class GuardErrorMiddleware(Middleware):
             Whatever the tool returned.
 
         Raises:
-            ToolError: The tool raised a `GuardError`. The original is chained so the
+            ToolError: The tool raised a `ElhioError`. The original is chained so the
                 traceback survives in the server log.
         """
         try:
             return await call_next(context)
-        except GuardError as exc:
-            logger.info("Guard client error in tool call: %s", exc)
+        except ElhioError as exc:
+            logger.info("Elhio client error in tool call: %s", exc)
             raise to_tool_error(exc) from exc
 
 
@@ -134,7 +134,7 @@ class PredictionRateLimitMiddleware(Middleware):
 
     Notes:
         The bucket is global to the server rather than per client. The point is to
-        protect the Guard account from a runaway agent, and the account is what every
+        protect the Elhio account from a runaway agent, and the account is what every
         caller shares.
     """
 
@@ -185,7 +185,7 @@ class PredictionRateLimitMiddleware(Middleware):
         return await call_next(context)
 
 
-def build_middleware(settings: GuardMCPSettings) -> List[Middleware]:
+def build_middleware(settings: ElhioMCPSettings) -> List[Middleware]:
     """
     Assemble the middleware stack for a server.
 
@@ -202,7 +202,7 @@ def build_middleware(settings: GuardMCPSettings) -> List[Middleware]:
             include_payloads=settings.include_payloads_in_logs,
             max_payload_length=settings.max_payload_log_length,
         ),
-        GuardErrorHandlingMiddleware(logger=logger, include_traceback=False),
+        ElhioErrorHandlingMiddleware(logger=logger, include_traceback=False),
         RateLimitingMiddleware(
             max_requests_per_second=settings.max_requests_per_second,
             burst_capacity=settings.burst_capacity,
@@ -211,5 +211,5 @@ def build_middleware(settings: GuardMCPSettings) -> List[Middleware]:
         PredictionRateLimitMiddleware(
             requests_per_minute=settings.prediction_requests_per_minute
         ),
-        GuardErrorMiddleware(),
+        ElhioErrorMiddleware(),
     ]

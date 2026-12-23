@@ -10,7 +10,7 @@ Examples:
     ```python
     summary = await get_prediction("0b3c...")
     if summary.status == "completed":
-        print([item.score for item in summary.results])
+        print([score.score for score in summary.scores])
     ```
 """
 
@@ -18,14 +18,14 @@ from __future__ import annotations
 
 from typing import List, Optional
 
+from elhio import ElhioError
 from fastmcp import FastMCP
 from fastmcp.dependencies import Shared
-from guard_client import GuardError
 
-from ..client import GuardClientHandle, guard_client
+from ..client import ElhioClientHandle, elhio_client
 from ..errors import to_tool_error
 from ..schemas import ListPage, PredictionSummary
-from ..utils import clamp_limit, to_page, to_prediction_summary
+from ..utils import clamp_limit, to_page
 
 __all__ = ["register"]
 
@@ -41,7 +41,7 @@ def register(mcp: FastMCP) -> None:
     @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": True})
     async def get_prediction(
         prediction_id: str,
-        handle: GuardClientHandle = Shared(guard_client),
+        handle: ElhioClientHandle = Shared(elhio_client),
     ) -> PredictionSummary:
         """
         Fetch one prediction and the scores it produced.
@@ -50,16 +50,17 @@ def register(mcp: FastMCP) -> None:
             prediction_id: The prediction to read.
 
         Returns:
-            The prediction's status and, once processing has completed, one result per
-            detection target with its score from 0 to 100. `results` is empty while the
+            The prediction's status and, once processing has completed, one score per
+            detection target with Elhio's verdict in `label`, plus signed links to the
+            heatmap, the overlays and the stored media. `scores` is empty while the
             prediction is still processing.
         """
         client = handle.require()
         try:
             detail = await client.predictions.get(prediction_id)
-        except GuardError as exc:
+        except ElhioError as exc:
             raise to_tool_error(exc) from exc
-        return to_prediction_summary(detail)
+        return PredictionSummary.from_detail(detail)
 
     @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": True})
     async def list_predictions(
@@ -69,7 +70,7 @@ def register(mcp: FastMCP) -> None:
         end_date: Optional[str] = None,
         limit: int = 20,
         skip: int = 0,
-        handle: GuardClientHandle = Shared(guard_client),
+        handle: ElhioClientHandle = Shared(elhio_client),
     ) -> ListPage:
         """
         List recent predictions, newest first.
@@ -84,7 +85,7 @@ def register(mcp: FastMCP) -> None:
             skip: How many records to skip, for paging.
 
         Returns:
-            A page of prediction records without their results. Call get_prediction for
+            A page of prediction records without their scores. Call get_prediction for
             the scores of any one of them.
         """
         client = handle.require()
@@ -98,6 +99,6 @@ def register(mcp: FastMCP) -> None:
                 skip=skip,
                 limit=size,
             )
-        except GuardError as exc:
+        except ElhioError as exc:
             raise to_tool_error(exc) from exc
         return to_page(page, skip=skip)

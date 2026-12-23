@@ -10,56 +10,56 @@ from __future__ import annotations
 import httpx
 import pytest
 import respx
-from guard_client import (
-    GuardAPIError,
-    GuardAuthError,
-    GuardConflictError,
-    GuardConnectionError,
-    GuardError,
-    GuardLocalModelError,
-    GuardMediaDecodeError,
-    GuardNotFoundError,
-    GuardPaymentRequiredError,
-    GuardRateLimitError,
-    GuardServerError,
-    GuardTimeoutError,
-    GuardUploadError,
-    GuardValidationError,
+from elhio import (
+    ElhioAPIError,
+    ElhioAuthError,
+    ElhioConflictError,
+    ElhioConnectionError,
+    ElhioError,
+    ElhioLocalModelError,
+    ElhioMediaDecodeError,
+    ElhioNotFoundError,
+    ElhioPaymentRequiredError,
+    ElhioRateLimitError,
+    ElhioServerError,
+    ElhioTimeoutError,
+    ElhioUploadError,
+    ElhioValidationError,
     LocalEngineNotInstalledError,
     PredictionFailedError,
     UnsupportedMediaTypeError,
 )
 
 from conftest import PREDICTION_ID, PREDICTIONS_URL, SPACES_URL, create_response
-from guard_mcp.errors import to_tool_error
+from elhio_mcp.errors import to_tool_error
 
 
 @pytest.mark.parametrize(
     ("exception", "expected"),
     [
-        (GuardAuthError("nope", status_code=401), "GUARD_API_KEY"),
-        (GuardPaymentRequiredError("no plan", status_code=402), "subscription"),
-        (GuardNotFoundError("gone", status_code=404), "Check the id"),
-        (GuardConflictError("exists", status_code=409), "already"),
+        (ElhioAuthError("nope", status_code=401), "ELHIO_API_KEY"),
+        (ElhioPaymentRequiredError("no plan", status_code=402), "subscription"),
+        (ElhioNotFoundError("gone", status_code=404), "Check the id"),
+        (ElhioConflictError("exists", status_code=409), "already"),
         (
-            GuardValidationError(
+            ElhioValidationError(
                 "bad", status_code=422, detail=[{"loc": ["body", "x"], "msg": "req"}]
             ),
             "loc",
         ),
-        (GuardServerError("boom", status_code=503), "transient"),
-        (GuardRateLimitError("slow", status_code=429, retry_after=12), "12 seconds"),
-        (GuardRateLimitError("slow", status_code=429), "Retry shortly"),
-        (GuardConnectionError("unreachable"), "GUARD_BASE_URL"),
-        (GuardUploadError("expired"), "submit the media again"),
-        (GuardAPIError("teapot", status_code=418), "418"),
-        (GuardTimeoutError("too slow", prediction_id=PREDICTION_ID), "get_prediction"),
+        (ElhioServerError("boom", status_code=503), "transient"),
+        (ElhioRateLimitError("slow", status_code=429, retry_after=12), "12 seconds"),
+        (ElhioRateLimitError("slow", status_code=429), "Retry shortly"),
+        (ElhioConnectionError("unreachable"), "ELHIO_BASE_URL"),
+        (ElhioUploadError("expired"), "submit the media again"),
+        (ElhioAPIError("teapot", status_code=418), "418"),
+        (ElhioTimeoutError("too slow", prediction_id=PREDICTION_ID), "get_prediction"),
         (PredictionFailedError("bad", status="canceled"), "canceled"),
-        (LocalEngineNotInstalledError("absent"), "guard-mcp-server[local]"),
-        (GuardLocalModelError("no model"), "GUARD_LOCAL_MODEL_PATH"),
-        (GuardMediaDecodeError("garbage"), "could not decode"),
+        (LocalEngineNotInstalledError("absent"), "elhio-mcp[local]"),
+        (ElhioLocalModelError("no model"), "ELHIO_LOCAL_MODEL_PATH"),
+        (ElhioMediaDecodeError("garbage"), "could not decode"),
         (UnsupportedMediaTypeError("application/pdf"), "image/png"),
-        (GuardError("something local"), "something local"),
+        (ElhioError("something local"), "something local"),
     ],
 )
 def test_every_client_error_becomes_an_actionable_message(exception, expected):
@@ -67,13 +67,16 @@ def test_every_client_error_becomes_an_actionable_message(exception, expected):
 
 
 def test_the_request_id_is_quoted_when_the_server_sent_one():
-    exception = GuardAuthError("nope", status_code=401, request_id="req-42")
+    exception = ElhioAuthError("nope", status_code=401, request_id="req-42")
 
     assert "req-42" in str(to_tool_error(exception))
 
 
-def test_the_local_engine_hint_names_its_license():
-    assert "AGPL" in str(to_tool_error(LocalEngineNotInstalledError("absent")))
+def test_the_local_engine_hint_names_the_extra_and_the_other_engine():
+    message = str(to_tool_error(LocalEngineNotInstalledError("absent")))
+
+    assert "elhio-mcp[local]" in message
+    assert "engine='api'" in message
 
 
 @respx.mock
@@ -83,7 +86,7 @@ async def test_an_api_error_reaches_the_agent_through_a_tool(client):
     )
 
     async with client as session:
-        with pytest.raises(Exception, match="GUARD_API_KEY"):
+        with pytest.raises(Exception, match="ELHIO_API_KEY"):
             await session.call_tool("list_spaces", {})
 
 

@@ -1,0 +1,29 @@
+name: Dependabot alerts
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    environment:
+      name: dependabot-alerts
+      deployment: false
+    steps:
+      - name: Open high and critical alerts
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_ALERTS_TOKEN }}
+        run: |
+          alerts=$(gh api --paginate -X GET "repos/$GITHUB_REPOSITORY/dependabot/alerts" \
+            -f state=open -f severity=critical,high -f per_page=100 \
+            --jq '.[] | "\(.security_advisory.severity) \(.dependency.package.ecosystem)/\(.dependency.package.name) \(.security_advisory.ghsa_id) \(.html_url)"')
+          if [ -n "$alerts" ]; then
+            while IFS= read -r alert; do echo "::error::$alert"; done <<< "$alerts"
+            echo "$(wc -l <<< "$alerts" | tr -d ' ') open high or critical alerts"
+            exit 1
+          fi
+          echo "no open high or critical alerts"

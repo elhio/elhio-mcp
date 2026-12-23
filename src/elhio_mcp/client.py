@@ -1,24 +1,24 @@
 """
-The shared `AsyncGuardClient` every tool talks to.
+The shared `AsyncElhioClient` every tool talks to.
 
 One client is built for the life of the server and injected into tools with FastMCP's
 `Shared` dependency. This allows a single `httpx` connection pool to be reused across
 calls instead of initiating a new TLS handshake per tool invocation.
 
-Building it can fail: `AsyncGuardClient` raises when the cloud engine is selected and no
+Building it can fail: `AsyncElhioClient` raises when the API engine is selected and no
 API key resolves. That failure is captured rather than raised, because a server that
 refuses to start reads as "the MCP server is broken" in a desktop client, with nothing
 to say why. Instead, every tool call reports the real problem and names the variable to
-set, and the `guard://config` resource shows what the server resolved.
+set, and the `elhio://config` resource shows what the server resolved.
 
 Examples:
 ```python
     from fastmcp.dependencies import Shared
-    from guard_mcp.client import GuardClientHandle, guard_client
+    from elhio_mcp.client import ElhioClientHandle, elhio_client
 
     @mcp.tool
     async def my_tool(
-        handle: GuardClientHandle = Shared(guard_client),
+        handle: ElhioClientHandle = Shared(elhio_client),
     ) -> str:
         client = handle.require()
         return client.base_url
@@ -31,28 +31,28 @@ import logging
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, Optional
 
-from guard_client import AsyncGuardClient, Engine, GuardError
+from elhio import AsyncElhioClient, ElhioError, Engine
 
 from .errors import configuration_error
 
-__all__ = ["GuardClientHandle", "guard_client"]
+__all__ = ["ElhioClientHandle", "elhio_client"]
 
-logger = logging.getLogger("guard_mcp")
+logger = logging.getLogger("elhio_mcp")
 
 
-class GuardClientHandle:
+class ElhioClientHandle:
     """
     A built client, or the reason there isn't one.
 
     Attributes:
-        client: The `AsyncGuardClient`, or `None` if construction failed.
-        error: The `GuardError` that prevented construction, or `None`.
+        client: The `AsyncElhioClient`, or `None` if construction failed.
+        error: The `ElhioError` that prevented construction, or `None`.
     """
 
     def __init__(
         self,
-        client: Optional[AsyncGuardClient] = None,
-        error: Optional[GuardError] = None,
+        client: Optional[AsyncElhioClient] = None,
+        error: Optional[ElhioError] = None,
     ) -> None:
         """
         Store whichever of the two outcomes occurred.
@@ -74,12 +74,12 @@ class GuardClientHandle:
         """
         return self.client is not None
 
-    def require(self) -> AsyncGuardClient:
+    def require(self) -> AsyncElhioClient:
         """
         The client, or an error explaining how to configure the server.
 
         Returns:
-            The `AsyncGuardClient` for this server.
+            The `AsyncElhioClient` for this server.
 
         Raises:
             ToolError: No client could be built. The message names the environment
@@ -117,43 +117,43 @@ def _local_engine_available() -> bool:
     Whether the optional on-device engine can be imported.
 
     Returns:
-        True when `guard_local` is installed. The import is attempted here rather than
-        at module scope so the AGPL licensed engine is only ever loaded on demand.
+        True when `elhio_local` is installed. The import is attempted here rather than
+        at module scope so the engine is only ever loaded on demand.
     """
     try:
-        import guard_local  # noqa: F401
+        import elhio_local  # noqa: F401
     except Exception:
         return False
     return True
 
 
 @asynccontextmanager
-async def guard_client() -> AsyncIterator[GuardClientHandle]:
+async def elhio_client() -> AsyncIterator[ElhioClientHandle]:
     """
     Build the shared client for the life of the server.
 
     Yields:
-        A `GuardClientHandle` wrapping the client, or the error that prevented it.
+        A `ElhioClientHandle` wrapping the client, or the error that prevented it.
 
     Notes:
         This is the factory passed to FastMCP's `Shared`, which caches it by function
-        identity. Every tool that declares `Shared(guard_client)` therefore receives
+        identity. Every tool that declares `Shared(elhio_client)` therefore receives
         the same handle, and the client is closed once when the server shuts down.
     """
-    handle: GuardClientHandle
+    handle: ElhioClientHandle
     try:
-        client = AsyncGuardClient()
-    except GuardError as exc:
-        logger.warning("Guard client unavailable: %s", exc)
-        yield GuardClientHandle(error=exc)
+        client = AsyncElhioClient()
+    except ElhioError as exc:
+        logger.warning("Elhio client unavailable: %s", exc)
+        yield ElhioClientHandle(error=exc)
         return
 
-    handle = GuardClientHandle(client=client)
+    handle = ElhioClientHandle(client=client)
     engine = client.engine
     logger.info(
-        "Guard client ready (engine=%s, base_url=%s)",
+        "Elhio client ready (engine=%s, base_url=%s)",
         engine.value,
-        client.base_url if engine is Engine.CLOUD else "-",
+        client.base_url if engine is Engine.API else "-",
     )
     try:
         yield handle

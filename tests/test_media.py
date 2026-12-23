@@ -1,5 +1,5 @@
 """
-Tests for the media path guard.
+Tests for the media path check.
 
 The containment check is the one thing standing between an agent and every readable
 file on the machine, so it is tested against the ways a path can lie about where it
@@ -11,9 +11,9 @@ from __future__ import annotations
 import pytest
 
 from conftest import png_bytes
-from guard_mcp.errors import MediaAccessError
-from guard_mcp.media import describe_media, resolve_media_path
-from guard_mcp.settings import GuardMCPSettings
+from elhio_mcp.errors import MediaAccessError
+from elhio_mcp.media import describe_media, resolve_media_path
+from elhio_mcp.settings import ElhioMCPSettings
 
 
 def test_accepts_a_file_inside_a_root(settings, png):
@@ -57,7 +57,7 @@ def test_allows_anything_when_the_check_is_disabled(tmp_path_factory):
     """Verify that any path is allowed when `allow_any_path` is explicitly enabled."""
     outside = tmp_path_factory.mktemp("elsewhere") / "photo.png"
     outside.write_bytes(png_bytes())
-    settings = GuardMCPSettings(allow_any_path=True)
+    settings = ElhioMCPSettings(allow_any_path=True)
 
     assert resolve_media_path(str(outside), settings=settings) == outside.resolve()
 
@@ -93,7 +93,7 @@ def test_rejects_a_file_over_the_size_limit(tmp_path):
     """Verify that files exceeding `max_media_bytes` are rejected before reading."""
     big = tmp_path / "big.png"
     big.write_bytes(png_bytes() * 100)
-    settings = GuardMCPSettings(media_roots=[tmp_path], max_media_bytes=10)
+    settings = ElhioMCPSettings(media_roots=[tmp_path], max_media_bytes=10)
 
     with pytest.raises(MediaAccessError, match="over this server's limit"):
         resolve_media_path(str(big), settings=settings)

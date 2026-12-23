@@ -1,17 +1,17 @@
 """
-Server-side configuration for the Guard MCP server.
+Server-side configuration for the Elhio MCP server.
 
-Everything here is specific to *serving* Guard over MCP: which transport to bind,
+Everything here is specific to *serving* Elhio over MCP: which transport to bind,
 which directories media may be read from, and how hard callers may hammer the
 billable tools. It deliberately does not duplicate the client's own configuration.
-`GUARD_API_KEY`, `GUARD_SPACE_ID`, `GUARD_ENGINE` and friends are read by
-`guard_client` itself, which already implements the argument, environment, `.env`
+`ELHIO_API_KEY`, `ELHIO_SPACE_ID`, `ELHIO_ENGINE` and friends are read by
+`elhio` itself, which already implements the argument, environment, `.env`
 file, default precedence chain. Duplicating those names here would create two
 sources of truth that drift apart.
 
 Examples:
     ```python
-    from guard_mcp.settings import get_settings
+    from elhio_mcp.settings import get_settings
 
     settings = get_settings()
     print(settings.transport, settings.media_roots)
@@ -27,15 +27,15 @@ from typing import Annotated, List, Literal, Optional, Tuple
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-__all__ = ["GuardMCPSettings", "get_settings", "reset_settings"]
+__all__ = ["ElhioMCPSettings", "get_settings", "reset_settings"]
 
 #: Type alias for the supported server listening protocols.
 Transport = Literal["stdio", "http"]
 
 
-class GuardMCPSettings(BaseSettings):
+class ElhioMCPSettings(BaseSettings):
     """
-    Settings for the MCP server process, read from `GUARD_MCP_*` environment variables.
+    Settings for the MCP server process, read from `ELHIO_MCP_*` environment variables.
 
     Attributes:
         transport: How the server listens. `stdio` for a locally spawned subprocess,
@@ -51,7 +51,8 @@ class GuardMCPSettings(BaseSettings):
             on the machine, so it is off by default.
         max_media_bytes: Largest file the server will accept, checked before the
             bytes are read.
-        default_poll_timeout: Seconds `analyze_media` waits for cloud processing.
+        default_poll_timeout: Seconds `analyze_media` waits for the API to finish
+            processing.
         max_poll_timeout: Ceiling a caller may request for that wait.
         max_requests_per_second: Global token-bucket rate for every MCP message.
         burst_capacity: How many requests may arrive at once before the global limit
@@ -76,7 +77,7 @@ class GuardMCPSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_prefix="GUARD_MCP_",
+        env_prefix="ELHIO_MCP_",
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
@@ -153,22 +154,22 @@ class GuardMCPSettings(BaseSettings):
         Returns:
             The configured roots, or a single entry for the process working directory
             when none were configured. Symlinks are resolved so the containment check
-            in `guard_mcp.media` compares like with like.
+            in `elhio_mcp.media` compares like with like.
         """
         roots = self.media_roots or [Path.cwd()]
         return tuple(Path(root).expanduser().resolve() for root in roots)
 
 
 #: The cached settings instance for the life of the process.
-_settings: Optional[GuardMCPSettings] = None
+_settings: Optional[ElhioMCPSettings] = None
 
 
-def get_settings() -> GuardMCPSettings:
+def get_settings() -> ElhioMCPSettings:
     """
     Build the settings once and reuse them for the life of the process.
 
     Returns:
-        The active `GuardMCPSettings` instance.
+        The active `ElhioMCPSettings` instance.
 
     Note:
         Tests that manipulate the environment must call `reset_settings()` afterwards,
@@ -176,11 +177,11 @@ def get_settings() -> GuardMCPSettings:
     """
     global _settings
     if _settings is None:
-        _settings = GuardMCPSettings()
+        _settings = ElhioMCPSettings()
     return _settings
 
 
-def reset_settings(settings: Optional[GuardMCPSettings] = None) -> None:
+def reset_settings(settings: Optional[ElhioMCPSettings] = None) -> None:
     """
     Drop the cached settings, optionally installing a replacement.
 

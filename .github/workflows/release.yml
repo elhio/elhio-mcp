@@ -16,15 +16,20 @@ jobs:
   validate:
     uses: ./.github/workflows/validate.yml
 
-  build:
+  check:
     needs: validate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v9.0.0
+        uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+      - name: Refuse a tag that is not on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: '0.13.3'
           python-version: '3.12'
       - name: Check the release tag matches the package version
         env:
@@ -37,34 +42,34 @@ jobs:
             echo "Bump pyproject.toml, or retag the release."
             exit 1
           fi
-          echo "Releasing guard-mcp-server $version"
-      - name: Build the package
-        run: uv build
-      - name: Upload distributions
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-dist
-          path: dist/
-          retention-days: 7
+          echo "Releasing elhio-mcp $version"
 
-  publish-pypi:
-    needs: build
+  publish-elhio-mcp:
+    needs: check
     runs-on: ubuntu-latest
     environment:
-      name: production
+      name: pypi-elhio-mcp
+      url: https://pypi.org/project/elhio-mcp/
     permissions:
       id-token: write
     steps:
       - name: Download distributions
         uses: actions/download-artifact@v8
         with:
-          name: release-dist
+          name: dist-${{ github.sha }}
           path: dist
-      - name: Publish package distributions to PyPI
+      - name: Check the distributions
+        run: |
+          set -euo pipefail
+          ls dist
+          test "$(ls dist | wc -l)" -eq 2
+      - name: Publish elhio-mcp to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
 
   attach-assets:
-    needs: build
+    needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,7 +77,7 @@ jobs:
       - name: Download distributions
         uses: actions/download-artifact@v8
         with:
-          name: release-dist
+          name: dist-${{ github.sha }}
           path: dist
 
       - name: Upload assets to release
@@ -83,21 +88,22 @@ jobs:
             dist/*.tar.gz
 
   docs:
-    needs: publish-pypi
+    needs: publish-elhio-mcp
     runs-on: ubuntu-latest
     environment:
       name: production
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
       - name: Set up uv
-        uses: astral-sh/setup-uv@v9.0.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: '0.13.3'
           python-version: '3.12'
       - name: Install the docs group
         run: uv sync --locked --group docs
       - name: Build the documentation
-        run: uv run python scripts/build_docs.py --strict
+        run: uv run --no-sync python scripts/build_docs.py --strict
       - name: Upload the documentation to MinIO
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
@@ -117,9 +123,12 @@ jobs:
           # variable controls this, so it goes in the runner's throwaway CLI config.
           aws configure set default.s3.addressing_style path
 
-          package="$(uv run python -c "import json; print(json.load(open('docs/docs.json'))['package'])")"
-          version="$(uv run python -c "import json; print(json.load(open('docs/docs.json'))['version'])")"
-          key="docs/${package}/${version}.json"
+          # The backend reads the folder named after this repository, and serves a file
+          # only if it is named after the version it documents.
+          document=docs/docs.json
+          version="$(uv run --no-sync python -c "import json, sys; print(json.load(open(sys.argv[1]))['version'])" "$document")"
+          folder=elhio-mcp
+          key="docs/${folder}/${version}.json"
 
           # `--endpoint-url` is passed explicitly even though AWS_ENDPOINT_URL_S3 is
           # normally picked up on its own: that variable needs AWS CLI v2.13+, and a
@@ -132,14 +141,14 @@ jobs:
             echo "::notice::${key} already exists; leaving it untouched."
           else
             aws --endpoint-url "$AWS_ENDPOINT_URL_S3" \
-              s3 cp docs/docs.json "s3://${BUCKET}/${key}" \
+              s3 cp "$document" "s3://${BUCKET}/${key}" \
               --content-type application/json \
               --cache-control "public, max-age=31536000, immutable"
             echo "Uploaded ${key}"
           fi
 
           aws --endpoint-url "$AWS_ENDPOINT_URL_S3" \
-            s3 cp docs/docs.json "s3://${BUCKET}/docs/${package}/latest.json" \
+            s3 cp "$document" "s3://${BUCKET}/docs/${folder}/latest.json" \
             --content-type application/json \
             --cache-control "no-cache"
-          echo "Updated docs/${package}/latest.json"
+          echo "Updated docs/${folder}/latest.json"

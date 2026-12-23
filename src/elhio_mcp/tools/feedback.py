@@ -1,8 +1,8 @@
 """
 Reporting on a result and handing it to someone else.
 
-Feedback closes the loop when a human disagrees with a score, which is the signal the
-platform learns from. A share turns one result into a link that can be opened without
+Feedback closes the loop when a human disagrees with a score, which is the signal
+Elhio learns from. A share turns one result into a link that can be opened without
 an API key, so a moderator can look at the media themselves.
 
 Both act on a specific `(prediction_id, target_id)` pair, because a single prediction
@@ -24,11 +24,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
+from elhio import ElhioError
 from fastmcp import FastMCP
 from fastmcp.dependencies import Shared
-from guard_client import GuardError
 
-from ..client import GuardClientHandle, guard_client
+from ..client import ElhioClientHandle, elhio_client
 from ..errors import to_tool_error
 from ..utils import to_dict
 
@@ -49,10 +49,10 @@ def register(mcp: FastMCP) -> None:
         target_id: str,
         is_positive: bool,
         description: Optional[str] = None,
-        handle: GuardClientHandle = Shared(guard_client),
+        handle: ElhioClientHandle = Shared(elhio_client),
     ) -> Dict[str, Any]:
         """
-        Tell the platform whether one detection result was right.
+        Tell Elhio whether one detection result was right.
 
         Args:
             prediction_id: The prediction the result belongs to.
@@ -77,7 +77,7 @@ def register(mcp: FastMCP) -> None:
                 is_positive=is_positive,
                 description=description,
             )
-        except GuardError as exc:
+        except ElhioError as exc:
             raise to_tool_error(exc) from exc
         return to_dict(reaction)
 
@@ -86,7 +86,7 @@ def register(mcp: FastMCP) -> None:
         prediction_id: str,
         target_id: str,
         expires_in: Optional[int] = None,
-        handle: GuardClientHandle = Shared(guard_client),
+        handle: ElhioClientHandle = Shared(elhio_client),
     ) -> Dict[str, Any]:
         """
         Create a link to one detection result that anyone can open.
@@ -94,8 +94,8 @@ def register(mcp: FastMCP) -> None:
         Args:
             prediction_id: The prediction to share.
             target_id: Which detection target's result to show.
-            expires_in: Days until the link stops working, from 1 to 7. Defaults to the
-                platform default.
+            expires_in: Days until the link stops working, from 1 to 7. Defaults to
+                Elhio's own default.
 
         Returns:
             The share, including the URL to hand to a person and when it expires.
@@ -109,6 +109,6 @@ def register(mcp: FastMCP) -> None:
             share = await client.shares.create(
                 prediction_id=prediction_id, target_id=target_id, expires_in=expires_in
             )
-        except GuardError as exc:
+        except ElhioError as exc:
             raise to_tool_error(exc) from exc
         return to_dict(share)

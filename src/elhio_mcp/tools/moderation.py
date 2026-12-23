@@ -2,19 +2,19 @@
 The tools that actually analyze media.
 
 The `analyze_media` tool is the reason this server exists and the only tool declared as
-a background task. A cloud analysis creates a prediction, uploads the bytes, and then
+a background task. An API analysis creates a prediction, uploads the bytes, and then
 polls until a GPU somewhere has finished with it, which for a video can take a minute
 or more. Run synchronously that blocks the agent's turn; run as a task the agent gets
 a handle immediately and collects the result when it is ready.
 
-The lifecycle itself is not reimplemented here. `AsyncGuardClient.analyze` already does
+The lifecycle itself is not reimplemented here. `AsyncElhioClient.analyze` already does
 create, upload, confirm, poll and fetch, and it is the code path the client's own test
 suite covers.
 
 Examples:
     ```python
     result = await analyze_media("/srv/uploads/photo.jpg")
-    print(result.max_score, [item.label for item in result.results])
+    print(result.max_score, [score.label for score in result.scores])
     ```
 """
 
@@ -23,16 +23,16 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Literal, Optional
 
+from elhio import ElhioError, TokenEstimate
 from fastmcp import FastMCP
 from fastmcp.dependencies import Progress, Shared
 from fastmcp.utilities.tasks import TaskConfig
-from guard_client import GuardError, TokenEstimate
 
-from ..client import GuardClientHandle, guard_client
+from ..client import ElhioClientHandle, elhio_client
 from ..errors import to_tool_error
 from ..media import describe_media, resolve_media_path
 from ..schemas import AnalysisResult
-from ..settings import GuardMCPSettings, get_settings
+from ..settings import ElhioMCPSettings, get_settings
 
 __all__ = ["register"]
 
@@ -40,7 +40,7 @@ __all__ = ["register"]
 _POLL_INTERVAL = 2.0
 
 
-def register(mcp: FastMCP, settings: Optional[GuardMCPSettings] = None) -> None:
+def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
     """
     Attach the moderation tools to a server.
 
@@ -64,27 +64,29 @@ def register(mcp: FastMCP, settings: Optional[GuardMCPSettings] = None) -> None:
     async def analyze_media(
         path: str,
         space_id: Optional[str] = None,
-        engine: Optional[Literal["cloud", "local"]] = None,
+        engine: Optional[Literal["api", "local"]] = None,
         timeout: Optional[float] = None,
-        handle: GuardClientHandle = Shared(guard_client),
+        handle: ElhioClientHandle = Shared(elhio_client),
         progress: Progress = Progress(),
     ) -> AnalysisResult:
         """
-        Analyze one image or video for AI-generated, violent, or explicit content.
+        Let Elhio check one image or video for AI-generated, violent, or explicit media.
 
         Args:
             path: Path to a media file on the machine running this server. Must sit
                 inside a directory this server is configured to read.
             space_id: Which space to analyze in. Defaults to the server's configured
                 space. Use list_spaces to see the options.
-            engine: `cloud` for the full model, `local` for the lighter on-device one.
+            engine: `api` for the full model, `local` for the lighter on-device one.
                 Defaults to the server's configured engine.
             timeout: Seconds to wait for processing. Defaults to the server setting.
 
         Returns:
-            One result per detection target, each with a score from 0 to 100 where
-            higher means more strongly detected, plus the highest of those scores and
-            the id of the prediction that produced them.
+            One score per detection target, each with the target it is for, a score
+            from 0 to 100 where higher means more strongly detected, and Elhio's verdict
+            in `label`. With them come the highest of those scores, the id of the
+            prediction that produced them, and for the `api` engine signed links to
+            the heatmap in `picture_url`, to every overlay, and to the stored media.
 
         Notes:
             This tool can run as a background task, and the calling client decides per
@@ -117,7 +119,7 @@ def register(mcp: FastMCP, settings: Optional[GuardMCPSettings] = None) -> None:
                 poll_interval=_POLL_INTERVAL,
                 timeout=wait_for,
             )
-        except GuardError as exc:
+        except ElhioError as exc:
             raise to_tool_error(exc) from exc
         await progress.increment()
 
@@ -130,7 +132,7 @@ def register(mcp: FastMCP, settings: Optional[GuardMCPSettings] = None) -> None:
         path: str,
         space_id: Optional[str] = None,
         multiplier: Optional[int] = None,
-        handle: GuardClientHandle = Shared(guard_client),
+        handle: ElhioClientHandle = Shared(elhio_client),
     ) -> TokenEstimate:
         """
         Project how many tokens analyzing a file will use.
@@ -158,5 +160,5 @@ def register(mcp: FastMCP, settings: Optional[GuardMCPSettings] = None) -> None:
             return await client.estimate_tokens(
                 str(resolved), space_id=space_id, multiplier=multiplier
             )
-        except GuardError as exc:
+        except ElhioError as exc:
             raise to_tool_error(exc) from exc

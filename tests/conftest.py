@@ -1,7 +1,7 @@
 """
 Shared fixtures and payload builders for the MCP server test suite.
 
-The suite never touches the network. Guard API calls are intercepted with respx, and
+The suite never touches the network. Elhio API calls are intercepted with respx, and
 the MCP protocol runs over FastMCP's in-memory transport, so a test exercises the same
 server object a real client would talk to without spawning a process.
 """
@@ -11,13 +11,13 @@ from __future__ import annotations
 import os
 import struct
 import zlib
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any, Dict, List, Optional
 from uuid import UUID, uuid4
 
 import pytest
 
-from guard_mcp.settings import GuardMCPSettings, reset_settings
+from elhio_mcp.settings import ElhioMCPSettings, reset_settings
 
 BASE_URL = "https://api.test.invalid"
 API_KEY = "test-key"
@@ -28,7 +28,11 @@ ORG_ID = UUID("44444444-4444-4444-4444-444444444444")
 PREDICTOR_ID = UUID("55555555-5555-5555-5555-555555555555")
 REACTION_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 SHARE_ID = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+RENDER_ID = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
+OVERLAY_ID = UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
 UPLOAD_URL = "https://s3.test.invalid/bucket"
+HEATMAP_URL = "https://cdn.test.invalid/renders/heatmap.png?signature=abc"
+MEDIA_URL = "https://cdn.test.invalid/media/abc.png?signature=abc"
 
 PREDICTIONS_URL = f"{BASE_URL}/api/v1/predictions"
 SPACES_URL = f"{BASE_URL}/api/v1/spaces"
@@ -61,7 +65,7 @@ def png_bytes() -> bytes:
 
 def _now() -> str:
     """The current UTC time as an ISO-8601 string."""
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def create_response(**overrides: Any) -> Dict[str, Any]:
@@ -111,15 +115,37 @@ def confirm_response(**overrides: Any) -> Dict[str, Any]:
     return payload
 
 
-def result_item(**overrides: Any) -> Dict[str, Any]:
-    """One entry of a prediction result payload."""
+def score_entry(**overrides: Any) -> Dict[str, Any]:
+    """One score of a completed prediction."""
     payload: Dict[str, Any] = {
-        "target_id": str(TARGET_ID),
+        "target": {
+            "id": str(TARGET_ID),
+            "name": "Deepfake",
+            "description": "Detects synthetic media",
+        },
         "score": 87,
-        "label": "Deepfake",
+        "label": "AI-generated or manipulated",
         "description": "Likely synthetic",
-        "media_url": "https://cdn.test.invalid/media/abc.png",
-        "media_key": "media/abc.png",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def overlay_entry(**overrides: Any) -> Dict[str, Any]:
+    """One overlay of a completed prediction: the heatmap."""
+    payload: Dict[str, Any] = {
+        "render_id": str(RENDER_ID),
+        "status": "completed",
+        "overlay": {
+            "id": str(OVERLAY_ID),
+            "code": "pred_heatmap",
+            "name": "Heatmap",
+            "description": "Where the predictor looked",
+        },
+        "output_url": HEATMAP_URL,
+        "drawn": True,
+        "info": None,
+        "info_url": None,
     }
     payload.update(overrides)
     return payload
@@ -127,12 +153,15 @@ def result_item(**overrides: Any) -> Dict[str, Any]:
 
 def detail_response(
     status: str = "completed",
-    results: Optional[List[Dict[str, Any]]] = None,
+    scores: Optional[List[Dict[str, Any]]] = None,
+    overlays: Optional[List[Dict[str, Any]]] = None,
     **overrides: Any,
 ) -> Dict[str, Any]:
-    """A mock detail response for a prediction."""
-    if results is None:
-        results = [result_item()]
+    """A mock detail response for a prediction, empty until it has completed."""
+    if scores is None:
+        scores = [score_entry()] if status == "completed" else []
+    if overlays is None:
+        overlays = [overlay_entry()] if status == "completed" else []
     payload: Dict[str, Any] = {
         "id": str(PREDICTION_ID),
         "status": status,
@@ -148,7 +177,10 @@ def detail_response(
         "media_type": "image/png",
         "media_size": 1024,
         "payed_tokens": 3,
-        "result_payload": {"results": results},
+        "media_url": MEDIA_URL,
+        "scores": scores,
+        "overlays": overlays,
+        "media_expires_at": None,
         "space_name": "Test Space",
         "lab_name": None,
         "predictor_name": "default",
@@ -207,13 +239,7 @@ def space_detail_response(**overrides: Any) -> Dict[str, Any]:
             "predictor_multiplier": 3,
             "max_media_size": 52428800,
             "enabled_targets": [target_response()],
-            "target_thresholds": [
-                {
-                    "target_id": str(TARGET_ID),
-                    "blur_threshold": 50,
-                    "hide_threshold": 80,
-                }
-            ],
+            "dedicated_runner_ids": [],
         }
     )
     payload.update(overrides)
@@ -247,6 +273,7 @@ def reaction_response(**overrides: Any) -> Dict[str, Any]:
         "is_positive": True,
         "key_value": None,
         "description": None,
+        "media_kept": True,
     }
     payload.update(overrides)
     return payload
@@ -257,15 +284,14 @@ def share_response(**overrides: Any) -> Dict[str, Any]:
     payload: Dict[str, Any] = {
         "id": str(SHARE_ID),
         "created_at": _now(),
-        "expired_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+        "expired_at": (datetime.now(UTC) + timedelta(days=7)).isoformat(),
         "prediction_id": str(PREDICTION_ID),
         "target_id": str(TARGET_ID),
         "expires_in": 7,
         "share_url": "https://elhio.com/s/abc123",
-        "media_url": "https://cdn.test.invalid/media/abc.png",
-        "target_name": "Deepfake",
         "space_name": "Test Space",
-        "result": result_item(),
+        "picture_url": HEATMAP_URL,
+        "score": score_entry(),
     }
     payload.update(overrides)
     return payload
@@ -278,13 +304,13 @@ def page_response(
     return {"data": items, "count": len(items) if count is None else count}
 
 
-def mock_lifecycle(status: str = "completed", results=None):
+def mock_lifecycle(status: str = "completed", scores=None):
     """
-    Wire every route a cloud analysis touches, and return the routes by name.
+    Wire every route an API analysis touches, and return the routes by name.
 
     Args:
         status: The terminal status the prediction reaches.
-        results: The result items the completed prediction carries.
+        scores: The scores the completed prediction carries.
 
     Returns:
         The respx routes, so a test can assert which ones were called.
@@ -305,7 +331,7 @@ def mock_lifecycle(status: str = "completed", results=None):
         ),
         "detail": respx.get(f"{PREDICTIONS_URL}/{PREDICTION_ID}").mock(
             return_value=httpx.Response(
-                200, json=detail_response(status, results=results)
+                200, json=detail_response(status, scores=scores)
             )
         ),
     }
@@ -316,11 +342,12 @@ def isolate_env(tmp_path, monkeypatch):
     """
     Insulate every test from the developer's real environment.
 
-    Both the client and this server read `GUARD_*` variables and walk up from the
-    working directory looking for a `.env`. Without this, a developer with a real API
-    key in either place would run the suite against production.
+    The client reads `ELHIO_*` variables, this server reads `ELHIO_MCP_*` ones, and
+    both walk up from the working directory looking for a `.env`. Without this, a
+    developer with a real API key in either place would run the suite against
+    production.
     """
-    for key in [k for k in os.environ if k.startswith(("GUARD_", "FASTMCP_"))]:
+    for key in [k for k in os.environ if k.startswith(("ELHIO_", "FASTMCP_"))]:
         monkeypatch.delenv(key, raising=False)
     monkeypatch.chdir(tmp_path)
     reset_settings()
@@ -335,18 +362,18 @@ def no_sleep(monkeypatch):
     async def _async_sleep(_):
         return None
 
-    monkeypatch.setattr("guard_client.predictions.asyncio.sleep", _async_sleep)
+    monkeypatch.setattr("elhio.predictions.asyncio.sleep", _async_sleep)
 
 
 @pytest.fixture
-def settings(tmp_path) -> GuardMCPSettings:
+def settings(tmp_path) -> ElhioMCPSettings:
     """
     Server settings pointed at the temp directory, installed as the process settings.
 
     Returns:
         The settings every tool will see for the duration of the test.
     """
-    configured = GuardMCPSettings(
+    configured = ElhioMCPSettings(
         media_roots=[tmp_path],
         max_media_bytes=1024 * 1024,
         default_poll_timeout=5.0,
@@ -358,12 +385,12 @@ def settings(tmp_path) -> GuardMCPSettings:
 
 
 @pytest.fixture
-def cloud_env(monkeypatch):
-    """Credentials that make the client build a cloud client against the mock API."""
-    monkeypatch.setenv("GUARD_API_KEY", API_KEY)
-    monkeypatch.setenv("GUARD_BASE_URL", BASE_URL)
-    monkeypatch.setenv("GUARD_SPACE_ID", str(SPACE_ID))
-    monkeypatch.setenv("GUARD_MAX_RETRIES", "0")
+def api_env(monkeypatch):
+    """Credentials that make the client build an API client against the mock API."""
+    monkeypatch.setenv("ELHIO_API_KEY", API_KEY)
+    monkeypatch.setenv("ELHIO_BASE_URL", BASE_URL)
+    monkeypatch.setenv("ELHIO_SPACE_ID", str(SPACE_ID))
+    monkeypatch.setenv("ELHIO_MAX_RETRIES", "0")
 
 
 @pytest.fixture
@@ -375,9 +402,9 @@ def png(tmp_path):
 
 
 @pytest.fixture
-def server(settings, cloud_env):
+def server(settings, api_env):
     """A fully wired server whose client talks to the mocked API."""
-    from guard_mcp.server import create_server
+    from elhio_mcp.server import create_server
 
     return create_server(settings)
 

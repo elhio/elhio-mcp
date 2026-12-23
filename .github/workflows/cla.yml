@@ -25,6 +25,7 @@ jobs:
           path-to-signatures: "signatures/version1/cla.json"
           path-to-document: "https://gist.github.com/stefan-scholz/b214d54c92fedc46186ea0cf06412e3c"
           branch: "cla-signatures"
+          allowlist: dependabot[bot]
           remote-organization-name: ""
           remote-repository-name: ""
           create-file-commit-message: "create file for CLA signatures"

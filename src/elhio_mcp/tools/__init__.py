@@ -1,5 +1,5 @@
 """
-Tool registration for the Guard MCP server.
+Tool registration for the Elhio MCP server.
 
 Each module in this package exposes a `register(mcp)` function that attaches its tools
 to a server instance, and `register_all` calls them in the order the tools should
@@ -9,9 +9,9 @@ to an explicit server, which is what makes the in-memory test client possible.
 Examples:
     ```python
     from fastmcp import FastMCP
-    from guard_mcp.tools import register_all
+    from elhio_mcp.tools import register_all
 
-    mcp = FastMCP("guard")
+    mcp = FastMCP("elhio")
     register_all(mcp)
     ```
 """
@@ -22,13 +22,13 @@ from typing import Optional
 
 from fastmcp import FastMCP
 
-from ..settings import GuardMCPSettings
+from ..settings import ElhioMCPSettings
 from . import catalog, feedback, moderation, predictions, spaces
 
 __all__ = ["register_all"]
 
 
-def register_all(mcp: FastMCP, settings: Optional[GuardMCPSettings] = None) -> None:
+def register_all(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
     """
     Attach every tool this server offers.
 
