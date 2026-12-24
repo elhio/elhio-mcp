@@ -29,6 +29,7 @@ Examples:
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Dict, Optional
@@ -115,17 +116,14 @@ class ElhioClientHandle:
 
 def _local_engine_available() -> bool:
     """
-    Whether the optional on-device engine can be imported.
+    Whether the optional on-device engine is installed.
 
     Returns:
-        True when `elhio_local` is installed. The import is attempted here rather than
-        at module scope so the engine is only ever loaded on demand.
+        True when `elhio_local` can be found. It is looked up rather than imported,
+        because importing it loads an ONNX runtime, and every agent that reads
+        `elhio://config` asks this question.
     """
-    try:
-        import elhio_local  # noqa: F401
-    except Exception:
-        return False
-    return True
+    return importlib.util.find_spec("elhio_local") is not None
 
 
 @asynccontextmanager

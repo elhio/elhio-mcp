@@ -85,7 +85,8 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
             engine: `api` for the full model, `local` for the lighter on-device one.
                 Defaults to the server's configured engine.
             timeout: Seconds to wait for processing, more than 2. Defaults to the
-                server setting.
+                server setting. It bounds the processing wait only, so a network that
+                stops answering can hold the call for longer.
 
         Returns:
             One score per detection target, each with the target it is for, a score

@@ -142,12 +142,18 @@ def _configure_logging(settings: ElhioMCPSettings) -> None:
     Notes:
         stdout carries the MCP protocol on the stdio transport. A single stray print or
         log line there corrupts the stream and the client disconnects.
+
+        `httpx` reports every request at INFO, which is one line per status poll of a
+        running analysis. Those lines are kept for DEBUG only.
     """
+    level = getattr(logging, settings.log_level, logging.INFO)
     logging.basicConfig(
         stream=sys.stderr,
-        level=getattr(logging, settings.log_level, logging.INFO),
+        level=level,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
+    if level > logging.DEBUG:
+        logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
@@ -207,9 +213,10 @@ def main(argv: Optional[List[str]] = None) -> None:
             host=args.host,
             port=args.port,
             host_origin_protection="auto",
+            show_banner=False,
         )
     else:
-        server.run()
+        server.run(show_banner=False)
 
 
 if __name__ == "__main__":

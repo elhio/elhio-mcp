@@ -155,12 +155,17 @@ its working directory, because an MCP client starts it inside whatever project y
 | `ELHIO_API_KEY` | — | Required for the `api` engine. |
 | `ELHIO_SPACE_ID` | — | Default space to analyze in. |
 | `ELHIO_ENGINE` | `api` | `api` or `local`. |
+| `ELHIO_ENV_FILE` | — | Env file to read, such as `.env`. Without it no file is read. |
 | `ELHIO_MCP_MEDIA_ROOTS` | working directory | Directories media may be read from, separated like `PATH`. |
 | `ELHIO_MCP_MAX_MEDIA_BYTES` | `104857600` | Largest accepted file. |
+| `ELHIO_MCP_DEFAULT_POLL_TIMEOUT` | `90` | Seconds `analyze_media` waits for Elhio to finish processing. |
 | `ELHIO_MCP_PREDICTION_REQUESTS_PER_MINUTE` | `30` | Budget for the billable tools. |
 | `ELHIO_MCP_ENABLE_TASKS` | `true` | Run `analyze_media` as a background task. |
 | `ELHIO_MCP_DOCKET_URL` | `memory://` | Task backend. Use Redis for multi-worker HTTP. |
 | `ELHIO_MCP_AUTH_TOKEN` | — | Bearer token every request to the HTTP transport must carry. |
+
+`ELHIO_MCP_DEFAULT_POLL_TIMEOUT` bounds the processing wait only: each request to the API has its own `ELHIO_TIMEOUT` 
+and `ELHIO_MAX_RETRIES`, so a call can run for several minutes when the network stops answering.
 
 ### Running over HTTP
 

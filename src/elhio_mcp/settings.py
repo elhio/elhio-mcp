@@ -104,7 +104,7 @@ class ElhioMCPSettings(BaseSettings):
     max_poll_timeout: float = 600.0
 
     max_requests_per_second: float = 10.0
-    burst_capacity: int = 20
+    burst_capacity: int = 100
     prediction_requests_per_minute: float = Field(default=30.0, gt=0)
 
     include_payloads_in_logs: bool = False
