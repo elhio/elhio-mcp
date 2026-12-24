@@ -1,7 +1,7 @@
-# Contributing to the Guard
+# Contributing to the Elhio MCP Server
 
-Thank you for considering contributing to Guard! We welcome contributions from everyone, whether it’s fixing bugs, 
-adding new features, sharpening the ergonomics, or improving documentation.
+Thank you for considering contributing to the Elhio MCP server! We welcome contributions from everyone, whether it’s 
+fixing bugs, adding new features, sharpening the ergonomics, or improving documentation.
 
 The following is a set of guidelines for contributing to this repository.
 
@@ -14,9 +14,9 @@ comment on it with instructions. You will simply need to reply to that comment t
 do this once.
 
 This repository is licensed under the **Apache-2.0**, and your contributions are published under those terms. The 
-optional on-device engine it can reach through the client, `guard-local-detector`, uses the AGPL-3.0 license and lives 
-in its own repository. This difference is exactly why the local engine is an opt-in extra rather than a standard 
-dependency.
+optional on-device engine it can reach through the client, `elhio-local`, is licensed under the Apache-2.0 as well and 
+lives in the [elhio-python](https://github.com/elhio/elhio-python) repository. It is an opt-in extra rather than a 
+standard dependency because it brings an ONNX runtime with it.
 
 ## Getting Started
 
@@ -24,10 +24,10 @@ Before you start writing code, make sure your development environment is set up 
 
 0. Fork the repository to your own GitHub account.
 
-1. Install prerequisites: [uv](https://docs.astral.sh/uv/) and Python 3.10 or newer. You do not need to install Python 
+1. Install prerequisites: [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer. You do not need to install Python 
 yourself — uv will fetch a suitable interpreter.
 
-2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/guard-mcp-server.git`
+2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/elhio-mcp.git`
 
 3. Sync the environment: `uv sync`
 
@@ -85,12 +85,12 @@ uv run pytest -m "not slow"
 uv run pytest tests/test_media.py -v
 ```
 
-Guard API calls are mocked with respx against [https://api.test.invalid](https://api.test.invalid), and every response 
+Elhio API calls are mocked with respx against [https://api.test.invalid](https://api.test.invalid), and every response 
 comes from a builder in `tests/conftest.py` such as `create_response`, `detail_response` or `space_response`. If you 
 add a new endpoint, add its builder there rather than committing a fixture. Media files are generated at run time by 
 `png_bytes()` — please do not commit binaries. Async tests need no marker since `asyncio_mode` is set to `auto`.
 
-An autouse fixture strips every `GUARD_*` variable and moves the working directory to a temp dir, so your real `.env` 
+An autouse fixture strips every `ELHIO_*` variable and moves the working directory to a temp dir, so your real `.env` 
 and API key can never leak into a test run. Please keep it that way.
 
 ### Building the Documentation
@@ -119,57 +119,70 @@ reads its tools and resources, which a static read cannot see — each tool is a
 call, and Griffe does not descend into function bodies. A tool's docstring is the description an agent reads before 
 deciding to call it, so `--strict` treats a missing one exactly as harshly as an undocumented function.
 
-`docs/docs.json` is git-ignored. It is a build artefact, rebuilt on every release and uploaded from CI.
+`docs/docs.json` is git-ignored. It is a build artefact, rebuilt on every release and uploaded from CI to 
+`docs/elhio-mcp/{version}.json`, the folder the Elhio API serves this package's reference from. The document names its 
+package and version, and the API refuses a file whose name disagrees with them.
 
 ### Testing against a Live API
 
 To exercise the real lifecycle, point a client at the server with real credentials. **This runs against production by 
-default and spends real tokens.** Use `GUARD_BASE_URL` to point elsewhere.
+default and spends real tokens.** Use `ELHIO_BASE_URL` to point elsewhere.
 
 ```bash
-export GUARD_API_KEY=...   # a token_raw from POST /api/v1/tokens/
-export GUARD_SPACE_ID=...
-export GUARD_MCP_MEDIA_ROOTS=/path/to/media
+export ELHIO_API_KEY=...   # a token_raw from POST /api/v1/tokens/
+export ELHIO_SPACE_ID=...
+export ELHIO_MCP_MEDIA_ROOTS=/path/to/media
 
 # drive it by hand in the MCP Inspector
-uv run fastmcp dev inspector guard_mcp -m
+uv run fastmcp dev inspector elhio_mcp -m
 
 # or over stdio, the way a client will run it
-uv run guard-mcp
+uv run elhio-mcp
 
 # or over HTTP
-uv run guard-mcp --transport http --port 9000
+uv run elhio-mcp --transport http --port 9000
 
 # on-device, which needs no key, no network and no tokens
-GUARD_ENGINE=local uv run guard-mcp
+ELHIO_ENGINE=local uv run elhio-mcp
 ```
 
-Credentials resolve the same way everywhere: explicit arguments, then `GUARD_*` environment variables, then a `.env` 
-file. Run `cp .env.example .env` and fill in your details instead of exporting variables if you prefer. The `.env` file 
-is git-ignored and must stay that way. Please never put a real key in `.env.example`.
+Credentials resolve the same way everywhere: explicit arguments, then `ELHIO_*` environment variables, then the env 
+file named by `ELHIO_ENV_FILE`. To use a file instead of exporting variables, run `cp .env.example .env`, fill in your 
+details and start the server with `ELHIO_ENV_FILE=.env`. The `.env` file is git-ignored and must stay that way. Please 
+never put a real key in `.env.example`.
 
 ## What to Watch Out For
 
-**The media path check is a security boundary.** `resolve_media_path` resolves symlinks *before* checking containment. 
-Reversing that order would let a link inside an allowed directory read any file the server process can read. 
-`tests/test_media.py` covers traversal, symlinks, directories and size; please extend it rather than working around it.
+**The media path check is a security boundary.** `resolve_media_path` first refuses a path by its text alone, so a path 
+outside the allowed directories gets one answer whatever exists there and is never opened. It then resolves symlinks 
+*before* checking containment. Reversing that order would let a link inside an allowed directory read any file the 
+server process can read. `load_media` reads the vetted file through a single handle and gives the client bytes, never 
+the path, so the file that was checked is the file that is sent. `tests/test_media.py` covers traversal, symlinks, 
+directories and size; please extend it rather than working around it.
 
-**Never make `guard-local-detector` a hard dependency.** It must stay an extra, and the `local` extra must point at 
-`guard-client[local]` rather than the engine directly, so the client's lazy import and error translation stay in 
-charge. Aside from the licensing difference, a hard dependency would drag an ONNX runtime into every install.
+**A `.env` is read only when `ELHIO_ENV_FILE` names it.** An MCP client starts this server inside whatever project its 
+user has open, so the working directory is not the operator's, and a file planted there could redirect the API key or 
+lift the path check. `settings.env_file()` is the one place that decides. The client, the settings and FastMCP (through 
+`FASTMCP_ENV_FILE`, set in `__init__.py`) all follow it; please do not add a second way to find a file.
+
+**Never make `elhio-local` a hard dependency.** It must stay an extra, and the `local` extra must point at 
+`elhio[local]` rather than the engine directly, so the client's lazy import and error translation stay in charge. A 
+hard dependency would drag an ONNX runtime into every install.
 
 **Tool docstrings are prompts.** They are what a model reads before deciding whether and how to call a tool. Write them 
 for that reader: say what the tool decides, what the arguments mean in its terms, and what it must not assume. The 
 injected `handle` and `progress` parameters are deliberately left undocumented, which is why `D417` is disabled for 
-`src/guard_mcp/tools/`.
+`src/elhio_mcp/tools/`.
 
-**Every Guard error must become an actionable message.** `errors.py` maps the client's hierarchy to `ToolError` text 
+**Every Elhio error must become an actionable message.** `errors.py` maps the client's hierarchy to `ToolError` text 
 that names the variable to set or the tool to call next. An agent that reads "unauthorized" retries; one that reads 
-"set GUARD_API_KEY in the server environment" stops and tells the user. Add a case to `to_tool_error` and to 
-`tests/test_errors.py` whenever the client grows an exception.
+"set ELHIO_API_KEY in the server environment" stops and tells the user. Add a case to `to_tool_error` and to 
+`tests/test_errors.py` whenever the client grows an exception. Each tool does the translation itself, with 
+`except ElhioError as exc: raise to_tool_error(exc) from exc`. Nothing outside the tool body can, because FastMCP 
+replaces a raw exception with a generic error before any middleware sees it.
 
-**A missing API key must not stop the server from starting.** `AsyncGuardClient` raises at construction when no key 
-resolves. `guard_client()` catches that and reports it per tool call instead, because a client that cannot start the 
+**A missing API key must not stop the server from starting.** `AsyncElhioClient` raises at construction when no key 
+resolves. `elhio_client()` catches that and reports it per tool call instead, because a client that cannot start the 
 server shows the user nothing but "failed".
 
 **`enable_tasks` gates two things at once.** FastMCP refuses to serve a tool declared with `task=` unless the tasks 
@@ -180,9 +193,14 @@ extension is registered, so the setting must control both the extension and the 
 MCP session ends, which pytest-asyncio waits on forever. That is why `tests/conftest.py` disables tasks and 
 `tests/test_tasks.py` drives `tests/task_probe.py` as a subprocess instead. If you touch the task wiring, run that test.
 
-**FastMCP 4 is a pre-release.** The pin in `pyproject.toml` is exact for a reason. Keep FastMCP-specific imports 
-confined to `server.py`, `middleware.py` and the tool decorators, so a breaking change in a pre-release touches few 
-files.
+**FastMCP is held to one major version.** The range in `pyproject.toml` stops below FastMCP 5. Keep FastMCP imports 
+to the server wiring (`server.py`, `middleware.py`, `resources.py`, `tools/`) and to `ToolError` in `errors.py`, so 
+`client.py`, `media.py`, `schemas.py`, `settings.py` and `utils.py` stay free of the framework.
+
+**A release tag must match the package version.** A release tag such as `v0.2.0` publishes `elhio-mcp` 0.2.0, and the 
+release workflow refuses it unless `pyproject.toml` carries that version and the tag sits on `main`. It publishes the 
+files the validation built, from the GitHub environment `pypi-elhio-mcp`, which is registered on PyPI as the project's 
+trusted publisher.
 
 **Docstrings have a house style.** The summary goes on the line below the opening quotes and keeps that shape even when 
 the body is one sentence (with `D200` and `D212` off, and `D213` on).
@@ -211,11 +229,11 @@ respectful and constructive!
 
 If you aren't writing code but found a bug or have a feature idea, please open an Issue!
 
-* Provide as much detail as possible, including your Python version, operating system, `guard_mcp.__version__`, and 
-which MCP client you are using. The `guard-local-detector` version matters too, but only for `engine="local"` reports.
-* Include what the `guard://config` resource reports. It is redacted and it answers most configuration questions 
+* Provide as much detail as possible, including your Python version, operating system, `elhio_mcp.__version__`, and 
+which MCP client you are using. The `elhio-local` version matters too, but only for `engine="local"` reports.
+* Include what the `elhio://config` resource reports. It is redacted and it answers most configuration questions 
 immediately.
-* For a failed request, include the full error text and the request id when one is quoted. Every `GuardAPIError` 
+* For a failed request, include the full error text and the request id when one is quoted. Every `ElhioAPIError` 
 carries one, taken from the server's `x-request-id` header — it is the single most useful thing in a report, because it 
 lets us find your exact request in our logs.
 * If media was flagged incorrectly, please use `submit_feedback` on that result. That is the signal the platform learns 

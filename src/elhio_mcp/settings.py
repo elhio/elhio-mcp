@@ -1,17 +1,17 @@
 """
-Server-side configuration for the Guard MCP server.
+Server-side configuration for the Elhio MCP server.
 
-Everything here is specific to *serving* Guard over MCP: which transport to bind,
+Everything here is specific to *serving* Elhio over MCP: which transport to bind,
 which directories media may be read from, and how hard callers may hammer the
 billable tools. It deliberately does not duplicate the client's own configuration.
-`GUARD_API_KEY`, `GUARD_SPACE_ID`, `GUARD_ENGINE` and friends are read by
-`guard_client` itself, which already implements the argument, environment, `.env`
+`ELHIO_API_KEY`, `ELHIO_SPACE_ID`, `ELHIO_ENGINE` and friends are read by
+`elhio` itself, which already implements the argument, environment, `.env`
 file, default precedence chain. Duplicating those names here would create two
 sources of truth that drift apart.
 
 Examples:
     ```python
-    from guard_mcp.settings import get_settings
+    from elhio_mcp.settings import get_settings
 
     settings = get_settings()
     print(settings.transport, settings.media_roots)
@@ -24,24 +24,27 @@ import os
 from pathlib import Path
 from typing import Annotated, List, Literal, Optional, Tuple
 
-from pydantic import Field, field_validator
+from elhio import ENV_FILE_VAR
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-__all__ = ["GuardMCPSettings", "get_settings", "reset_settings"]
+__all__ = ["ElhioMCPSettings", "env_file", "get_settings", "reset_settings"]
 
 #: Type alias for the supported server listening protocols.
 Transport = Literal["stdio", "http"]
 
 
-class GuardMCPSettings(BaseSettings):
+class ElhioMCPSettings(BaseSettings):
     """
-    Settings for the MCP server process, read from `GUARD_MCP_*` environment variables.
+    Settings for the MCP server process, read from `ELHIO_MCP_*` environment variables.
 
     Attributes:
         transport: How the server listens. `stdio` for a locally spawned subprocess,
             `http` for a networked deployment.
         host: Bind address for the HTTP transport.
         port: Bind port for the HTTP transport.
+        auth_token: Bearer token every HTTP request must carry. Unset leaves the HTTP
+            transport open to anyone who can reach the port, safe only on loopback.
         log_level: Level for the server's own logger. Logs go to stderr so they never
             corrupt the stdio protocol stream.
         media_roots: Directories media may be read from. Empty means "the working
@@ -51,7 +54,7 @@ class GuardMCPSettings(BaseSettings):
             on the machine, so it is off by default.
         max_media_bytes: Largest file the server will accept, checked before the
             bytes are read.
-        default_poll_timeout: Seconds `analyze_media` waits for cloud processing.
+        default_poll_timeout: Seconds `analyze_media` waits for API processing.
         max_poll_timeout: Ceiling a caller may request for that wait.
         max_requests_per_second: Global token-bucket rate for every MCP message.
         burst_capacity: How many requests may arrive at once before the global limit
@@ -76,15 +79,16 @@ class GuardMCPSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_prefix="GUARD_MCP_",
-        env_file=".env",
+        env_prefix="ELHIO_MCP_",
         env_file_encoding="utf-8",
+        env_ignore_empty=True,
         extra="ignore",
     )
 
     transport: Transport = "stdio"
     host: str = "127.0.0.1"
     port: int = 8000
+    auth_token: Optional[SecretStr] = None
     log_level: str = "INFO"
 
     # NoDecode keeps pydantic-settings from trying to read the environment value as
@@ -98,15 +102,15 @@ class GuardMCPSettings(BaseSettings):
     max_poll_timeout: float = 600.0
 
     max_requests_per_second: float = 10.0
-    burst_capacity: int = 20
-    prediction_requests_per_minute: float = 30.0
+    burst_capacity: int = 100
+    prediction_requests_per_minute: float = Field(default=30.0, gt=0)
 
     include_payloads_in_logs: bool = False
     max_payload_log_length: int = 1000
     mask_error_details: bool = True
     enable_tasks: bool = True
 
-    # Left unset these stay None, and the tasks extension falls back to its own
+    # left unset these stay None, and the tasks extension falls back to its own
     # FASTMCP_DOCKET_* variables. Setting one here wins over the FASTMCP_ name
     docket_url: Optional[str] = None
     docket_name: Optional[str] = None
@@ -129,7 +133,7 @@ class GuardMCPSettings(BaseSettings):
             value unchanged for pydantic to handle.
         """
         if isinstance(value, str):
-            return [part for part in value.split(os.pathsep) if part.strip()]
+            return [part.strip() for part in value.split(os.pathsep) if part.strip()]
         return value
 
     @field_validator("log_level")
@@ -153,34 +157,62 @@ class GuardMCPSettings(BaseSettings):
         Returns:
             The configured roots, or a single entry for the process working directory
             when none were configured. Symlinks are resolved so the containment check
-            in `guard_mcp.media` compares like with like.
+            in `elhio_mcp.media` compares like with like.
         """
         roots = self.media_roots or [Path.cwd()]
         return tuple(Path(root).expanduser().resolve() for root in roots)
 
+    def absolute_media_roots(self) -> Tuple[Path, ...]:
+        """
+        The directories media may be read from, absolute but with links left as written.
+
+        Returns:
+            The same roots as `resolved_media_roots`, made absolute without touching
+            the filesystem, so `/tmp/photo.png` matches a root written as `/tmp` even
+            where `/tmp` is a link.
+        """
+        roots = self.media_roots or [Path.cwd()]
+        return tuple(Path(os.path.abspath(Path(root).expanduser())) for root in roots)
+
+
+def env_file() -> Optional[str]:
+    """
+    The env file this server reads, when the operator named one.
+
+    Returns:
+        The value of `ELHIO_ENV_FILE`, or `None` when it is unset.
+
+    Notes:
+        A `.env` in the working directory is not read. An MCP client starts this server
+        inside whatever project its user has open, and a file planted there could point
+        the server at another API host, which would receive the API key, or lift the
+        media path check.
+    """
+    return os.environ.get(ENV_FILE_VAR) or None
+
 
 #: The cached settings instance for the life of the process.
-_settings: Optional[GuardMCPSettings] = None
+_settings: Optional[ElhioMCPSettings] = None
 
 
-def get_settings() -> GuardMCPSettings:
+def get_settings() -> ElhioMCPSettings:
     """
     Build the settings once and reuse them for the life of the process.
 
     Returns:
-        The active `GuardMCPSettings` instance.
+        The active `ElhioMCPSettings` instance.
 
-    Note:
+    Notes:
         Tests that manipulate the environment must call `reset_settings()` afterwards,
         otherwise the first test to read settings fixes them for the whole session.
     """
     global _settings
     if _settings is None:
-        _settings = GuardMCPSettings()
+        _settings = ElhioMCPSettings(_env_file=env_file())  # type: ignore[call-arg]
     return _settings
 
 
-def reset_settings(settings: Optional[GuardMCPSettings] = None) -> None:
+def reset_settings(settings: Optional[ElhioMCPSettings] = None) -> None:
     """
     Drop the cached settings, optionally installing a replacement.
 

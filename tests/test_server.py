@@ -11,8 +11,8 @@ import pytest
 from fastmcp.client import Client
 
 from conftest import API_KEY, png_bytes
-from guard_mcp.server import create_server
-from guard_mcp.settings import GuardMCPSettings, reset_settings
+from elhio_mcp.server import create_server
+from elhio_mcp.settings import ElhioMCPSettings
 
 EXPECTED_TOOLS = {
     "analyze_media",
@@ -65,30 +65,29 @@ async def test_server_carries_usage_instructions(server):
 async def test_config_resource_reports_readiness_without_the_key(client):
     """Verify that the config resource redacts the API key while reporting readiness."""
     async with client as session:
-        contents = await session.read_resource("guard://config")
+        contents = await session.read_resource("elhio://config")
 
     payload = json.loads(contents[0].text)
-    assert payload["guard_client"]["ready"] is True
-    assert payload["guard_client"]["api_key_present"] is True
+    assert payload["elhio_client"]["ready"] is True
+    assert payload["elhio_client"]["api_key_present"] is True
     assert API_KEY not in contents[0].text
 
 
-async def test_missing_credentials_do_not_stop_the_server(settings, monkeypatch):
+async def test_missing_credentials_do_not_stop_the_server(settings):
     """
     Verify missing credentials surface as tool errors rather than startup crashes.
 
     A client that cannot start the server shows the user nothing beyond "failed", so
     the diagnosis has to travel in a tool result instead.
     """
-    monkeypatch.delenv("GUARD_API_KEY", raising=False)
     server = create_server(settings)
 
     async with Client(server) as session:
-        contents = await session.read_resource("guard://config")
+        contents = await session.read_resource("elhio://config")
         payload = json.loads(contents[0].text)
-        assert payload["guard_client"]["ready"] is False
+        assert payload["elhio_client"]["ready"] is False
 
-        with pytest.raises(Exception, match="GUARD_API_KEY"):
+        with pytest.raises(Exception, match="ELHIO_API_KEY"):
             await session.call_tool("list_spaces", {})
 
 
@@ -96,19 +95,18 @@ async def test_local_engine_needs_no_api_key(settings, monkeypatch):
     """
     Verify that the local engine can initialize and report readiness without a key.
     """
-    monkeypatch.delenv("GUARD_API_KEY", raising=False)
-    monkeypatch.setenv("GUARD_ENGINE", "local")
+    monkeypatch.setenv("ELHIO_ENGINE", "local")
     server = create_server(settings)
 
     async with Client(server) as session:
-        contents = await session.read_resource("guard://config")
+        contents = await session.read_resource("elhio://config")
 
     payload = json.loads(contents[0].text)
-    assert payload["guard_client"]["ready"] is True
-    assert payload["guard_client"]["engine"] == "local"
+    assert payload["elhio_client"]["ready"] is True
+    assert payload["elhio_client"]["engine"] == "local"
 
 
-async def test_injected_settings_govern_the_media_check(cloud_env, tmp_path):
+async def test_injected_settings_govern_the_media_check(api_env, tmp_path):
     """
     Settings handed to `create_server` must reach the tool that reads media.
 
@@ -127,7 +125,7 @@ async def test_injected_settings_govern_the_media_check(cloud_env, tmp_path):
     outside.write_bytes(png_bytes())
 
     server = create_server(
-        GuardMCPSettings(
+        ElhioMCPSettings(
             media_roots=[allowed], mask_error_details=False, enable_tasks=False
         )
     )
@@ -141,17 +139,15 @@ def test_settings_read_media_roots_from_a_delimited_string(monkeypatch, tmp_path
     """Verify that `media_roots` correctly parses a delimited string of paths."""
     other = tmp_path / "other"
     other.mkdir()
-    monkeypatch.setenv("GUARD_MCP_MEDIA_ROOTS", f"{tmp_path}{os.pathsep}{other}")
-    reset_settings()
+    monkeypatch.setenv("ELHIO_MCP_MEDIA_ROOTS", f"{tmp_path}{os.pathsep}{other}")
 
-    settings = GuardMCPSettings()
+    settings = ElhioMCPSettings()
 
     assert settings.resolved_media_roots() == (tmp_path.resolve(), other.resolve())
 
 
 def test_the_billable_budget_reads_its_env_name(monkeypatch):
-    """Verify the prediction budget is read from its `GUARD_MCP_` variable."""
-    monkeypatch.setenv("GUARD_MCP_PREDICTION_REQUESTS_PER_MINUTE", "7")
-    reset_settings()
+    """Verify that the prediction budget is read from its `ELHIO_MCP_` variable."""
+    monkeypatch.setenv("ELHIO_MCP_PREDICTION_REQUESTS_PER_MINUTE", "7")
 
-    assert GuardMCPSettings().prediction_requests_per_minute == 7.0
+    assert ElhioMCPSettings().prediction_requests_per_minute == 7.0

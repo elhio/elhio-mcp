@@ -50,3 +50,6 @@ junit.xml
 dist/
 build/
 *.egg-info/
+
+# local test media
+tmp/

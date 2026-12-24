@@ -1,7 +1,7 @@
 """
 Tests for the on-device engine path.
 
-The AGPL licensed `guard_local` package is never imported here. The client identifies
+The optional `elhio_local` package is never imported here. The client identifies
 engine errors by module and class name rather than by importing the classes, so a
 stand-in with the right `__module__` is enough to exercise the whole translation path
 whether or not the extra is installed.
@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 from fastmcp.client import Client
 
-from guard_mcp.server import create_server
+from elhio_mcp.server import create_server
 
 
 class _FakeEngine:
@@ -22,7 +22,7 @@ class _FakeEngine:
         self.scores = scores
 
     def analyze(self, data, media_type):
-        labels = ("AI-Generated", "Violence", "Explicit")
+        labels = ("AI-Generated", "Violent", "Explicit")
         return [
             {
                 "label": label,
@@ -46,11 +46,10 @@ class _FakeEngine:
 @pytest.fixture
 def local_server(settings, monkeypatch, tmp_path):
     """A server whose client runs on-device against the fake engine."""
-    monkeypatch.delenv("GUARD_API_KEY", raising=False)
-    monkeypatch.setenv("GUARD_ENGINE", "local")
+    monkeypatch.setenv("ELHIO_ENGINE", "local")
     server = create_server(settings)
 
-    from guard_client.local import LocalRunner
+    from elhio.local import LocalRunner
 
     monkeypatch.setattr(
         LocalRunner, "_ensure_engine", lambda self: _FakeEngine(), raising=True
@@ -66,10 +65,26 @@ async def test_local_analysis_needs_no_network(local_server, png):
     assert data["engine"] == "local"
     assert data["prediction_id"] is None
     assert data["max_score"] == 90
-    assert [item["label"] for item in data["results"]] == [
+    assert [score["target"]["name"] for score in data["scores"]] == [
         "AI-Generated",
-        "Violence",
+        "Violent",
         "Explicit",
+    ]
+    assert data["picture_url"] is None
+    assert data["overlays"] == []
+    assert data["media_url"] is None
+
+
+async def test_the_label_is_the_engines_verdict_on_the_target(local_server, png):
+    """Verify that `label` is the engine's verdict, and `target` names the target."""
+    async with Client(local_server) as session:
+        result = await session.call_tool("analyze_media", {"path": str(png)})
+
+    scores = result.structured_content["scores"]
+    assert [score["label"] for score in scores] == [
+        "AI-generated or manipulated",
+        "Safe",
+        "Safe",
     ]
 
 
@@ -77,14 +92,14 @@ async def test_the_engines_own_detected_is_passed_through_untouched(local_server
     """
     `detected` is the on-device engine's own per-category verdict.
 
-    This server neither derives it nor overrides it. The cloud API reports no such
+    This server neither derives it nor overrides it. The Elhio API reports no such
     field, so it stays null there.
     """
     async with Client(local_server) as session:
         result = await session.call_tool("analyze_media", {"path": str(png)})
 
-    items = result.structured_content["results"]
-    assert [item["detected"] for item in items] == [True, False, False]
+    scores = result.structured_content["scores"]
+    assert [score["detected"] for score in scores] == [True, False, False]
 
 
 async def test_match_evidence_survives_intact(local_server, png):
@@ -92,25 +107,24 @@ async def test_match_evidence_survives_intact(local_server, png):
     async with Client(local_server) as session:
         result = await session.call_tool("analyze_media", {"path": str(png)})
 
-    match = result.structured_content["results"][0]["matches"][0]
+    match = result.structured_content["scores"][0]["matches"][0]
     assert match["confidence"] == 88
     assert match["id"] == "m1"
     assert match["evidence"] == "x" * 4000
 
 
 async def test_a_missing_engine_explains_how_to_install_it(settings, monkeypatch, png):
-    monkeypatch.delenv("GUARD_API_KEY", raising=False)
-    monkeypatch.setenv("GUARD_ENGINE", "local")
+    monkeypatch.setenv("ELHIO_ENGINE", "local")
     server = create_server(settings)
 
-    from guard_client import LocalEngineNotInstalledError
-    from guard_client.local import LocalRunner
+    from elhio import LocalEngineNotInstalledError
+    from elhio.local import LocalRunner
 
     def _raise(self):
-        raise LocalEngineNotInstalledError("guard_local is not installed")
+        raise LocalEngineNotInstalledError("elhio_local is not installed")
 
     monkeypatch.setattr(LocalRunner, "_ensure_engine", _raise, raising=True)
 
     async with Client(server) as session:
-        with pytest.raises(Exception, match=r"guard-mcp-server\[local\]"):
+        with pytest.raises(Exception, match=r"elhio-mcp\[local\]"):
             await session.call_tool("analyze_media", {"path": str(png)})

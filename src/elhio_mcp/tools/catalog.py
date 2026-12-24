@@ -1,10 +1,10 @@
 """
 Reading the catalog behind a space: detection targets and predictors.
 
-A detection target is one thing the platform looks for, such as violence. A predictor is
+A detection target is one thing Elhio looks for, such as violence. A predictor is
 the model that runs them. Both are read-only reference data, and both matter when an
-agent needs to map a `target_id` in a result back to something it can name, or when it
-is explaining why a space costs what it costs.
+agent wants to know what Elhio can check for before it has a result, or when it is
+explaining why a space costs what it costs.
 
 Examples:
     ```python
@@ -15,11 +15,11 @@ Examples:
 
 from __future__ import annotations
 
+from elhio import ElhioError
 from fastmcp import FastMCP
 from fastmcp.dependencies import Shared
-from guard_client import GuardError
 
-from ..client import GuardClientHandle, guard_client
+from ..client import ElhioClientHandle, elhio_client
 from ..errors import to_tool_error
 from ..schemas import ListPage
 from ..utils import clamp_limit, to_page
@@ -39,10 +39,10 @@ def register(mcp: FastMCP) -> None:
     async def list_targets(
         limit: int = 20,
         skip: int = 0,
-        handle: GuardClientHandle = Shared(guard_client),
+        handle: ElhioClientHandle = Shared(elhio_client),
     ) -> ListPage:
         """
-        List the detection targets the platform can run, such as violence or explicit.
+        List the detection targets Elhio can check for, such as violence or explicit.
 
         Args:
             limit: Page size, from 1 to 100.
@@ -50,14 +50,14 @@ def register(mcp: FastMCP) -> None:
 
         Returns:
             A page of targets with their ids, names and descriptions. These ids are what
-            a cloud moderation result reports, and what submit_feedback and
+            a result from the API reports, and what submit_feedback and
             share_result expect.
         """
         client = handle.require()
         size = clamp_limit(limit)
         try:
             page = await client.targets.list(skip=skip, limit=size)
-        except GuardError as exc:
+        except ElhioError as exc:
             raise to_tool_error(exc) from exc
         return to_page(page, skip=skip)
 
@@ -65,7 +65,7 @@ def register(mcp: FastMCP) -> None:
     async def list_predictors(
         limit: int = 20,
         skip: int = 0,
-        handle: GuardClientHandle = Shared(guard_client),
+        handle: ElhioClientHandle = Shared(elhio_client),
     ) -> ListPage:
         """
         List the predictors available to this account.
@@ -82,6 +82,6 @@ def register(mcp: FastMCP) -> None:
         size = clamp_limit(limit)
         try:
             page = await client.predictors.list(skip=skip, limit=size)
-        except GuardError as exc:
+        except ElhioError as exc:
             raise to_tool_error(exc) from exc
         return to_page(page, skip=skip)

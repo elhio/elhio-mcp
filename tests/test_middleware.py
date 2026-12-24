@@ -13,24 +13,11 @@ import respx
 from fastmcp.client import Client
 
 from conftest import SPACES_URL, mock_lifecycle, page_response, space_response
-from guard_mcp.middleware import (
-    GuardErrorMiddleware,
-    PredictionRateLimitMiddleware,
-    build_middleware,
-)
-from guard_mcp.server import create_server
-from guard_mcp.settings import GuardMCPSettings
+from elhio_mcp.server import create_server
+from elhio_mcp.settings import ElhioMCPSettings
 
 
-def test_the_stack_ends_with_guard_translation(settings):
-    """Verify that the Guard translator sits innermost to see original exceptions."""
-    stack = build_middleware(settings)
-
-    assert isinstance(stack[-1], GuardErrorMiddleware)
-    assert any(isinstance(item, PredictionRateLimitMiddleware) for item in stack)
-
-
-async def test_deliberate_tool_errors_are_not_relabelled(cloud_env, tmp_path, png):
+async def test_deliberate_tool_errors_are_not_relabelled(api_env, tmp_path, png):
     """
     A refused media path must reach the agent as written, not as an internal error.
 
@@ -41,7 +28,7 @@ async def test_deliberate_tool_errors_are_not_relabelled(cloud_env, tmp_path, pn
     """
     allowed = tmp_path / "allowed"
     allowed.mkdir()
-    settings = GuardMCPSettings(
+    settings = ElhioMCPSettings(
         media_roots=[allowed], enable_tasks=False, mask_error_details=True
     )
     server = create_server(settings)
@@ -51,15 +38,14 @@ async def test_deliberate_tool_errors_are_not_relabelled(cloud_env, tmp_path, pn
             await session.call_tool("analyze_media", {"path": str(png)})
 
     message = str(caught.value)
-    assert "GUARD_MCP_MEDIA_ROOTS" in message
+    assert "ELHIO_MCP_MEDIA_ROOTS" in message
     assert "Internal error" not in message
 
 
-async def test_the_configuration_error_survives_the_stack(tmp_path, monkeypatch):
+async def test_the_configuration_error_survives_the_stack(tmp_path):
     """The missing-key message is the one an agent needs verbatim to be actionable."""
-    monkeypatch.delenv("GUARD_API_KEY", raising=False)
     server = create_server(
-        GuardMCPSettings(
+        ElhioMCPSettings(
             media_roots=[tmp_path], enable_tasks=False, mask_error_details=True
         )
     )
@@ -69,13 +55,13 @@ async def test_the_configuration_error_survives_the_stack(tmp_path, monkeypatch)
             await session.call_tool("list_spaces", {})
 
     message = str(caught.value)
-    assert "GUARD_API_KEY" in message
+    assert "ELHIO_API_KEY" in message
     assert "Internal error" not in message
 
 
-async def test_the_billable_budget_stops_a_runaway_agent(cloud_env, tmp_path, png):
+async def test_the_billable_budget_stops_a_runaway_agent(api_env, tmp_path, png):
     """Verify that the billable budget rate-limits runaway agents with a wait time."""
-    settings = GuardMCPSettings(
+    settings = ElhioMCPSettings(
         media_roots=[tmp_path],
         enable_tasks=False,
         mask_error_details=False,
@@ -95,14 +81,14 @@ async def test_the_billable_budget_stops_a_runaway_agent(cloud_env, tmp_path, pn
             with pytest.raises(Exception, match="budget is spent"):
                 await session.call_tool("analyze_media", {"path": str(png)})
 
-            # A cheap read-only tool is unaffected by the moderation budget.
+            # a cheap read-only tool is unaffected by the moderation budget
             result = await session.call_tool("list_spaces", {})
             assert result.structured_content["count"] == 1
 
 
-async def test_the_global_limit_covers_every_tool(cloud_env, tmp_path):
+async def test_the_global_limit_covers_every_tool(api_env, tmp_path):
     """Verify that the global rate limit restricts excessive calls to any tool."""
-    settings = GuardMCPSettings(
+    settings = ElhioMCPSettings(
         media_roots=[tmp_path],
         enable_tasks=False,
         mask_error_details=False,

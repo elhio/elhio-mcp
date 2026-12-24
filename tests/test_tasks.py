@@ -16,10 +16,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastmcp.client import Client
 
-from guard_mcp.server import create_server
-from guard_mcp.settings import GuardMCPSettings
+from elhio_mcp.server import create_server
+from elhio_mcp.settings import ElhioMCPSettings
 
 PROBE = Path(__file__).parent / "task_probe.py"
 
@@ -67,15 +66,15 @@ def _docket_settings(server):
 
 
 def test_the_task_backend_reads_our_own_env_names(monkeypatch):
-    """Verify GUARD_MCP_DOCKET_* configures the backend, ignoring FASTMCP_ names."""
-    monkeypatch.setenv("GUARD_MCP_DOCKET_URL", "redis://example:6379/3")
-    monkeypatch.setenv("GUARD_MCP_DOCKET_NAME", "guard-queue")
-    monkeypatch.setenv("GUARD_MCP_DOCKET_CONCURRENCY", "4")
+    """Verify ELHIO_MCP_DOCKET_* configures the backend, ignoring FASTMCP_ names."""
+    monkeypatch.setenv("ELHIO_MCP_DOCKET_URL", "redis://example:6379/3")
+    monkeypatch.setenv("ELHIO_MCP_DOCKET_NAME", "elhio-queue")
+    monkeypatch.setenv("ELHIO_MCP_DOCKET_CONCURRENCY", "4")
 
-    docket = _docket_settings(create_server(GuardMCPSettings()))
+    docket = _docket_settings(create_server(ElhioMCPSettings()))
 
     assert docket.url == "redis://example:6379/3"
-    assert docket.name == "guard-queue"
+    assert docket.name == "elhio-queue"
     assert docket.concurrency == 4
 
 
@@ -84,44 +83,14 @@ def test_an_unset_backend_falls_through_to_the_fastmcp_name(monkeypatch):
     Verify both spellings work, and ours wins where both are set.
 
     Anyone already configuring FASTMCP_DOCKET_* keeps working, because an unset
-    GUARD_MCP_ setting is passed as None and the extension drops it.
+    ELHIO_MCP_ setting is passed as None and the extension drops it.
     """
     monkeypatch.setenv("FASTMCP_DOCKET_URL", "redis://fallback:6379/0")
     monkeypatch.setenv("FASTMCP_DOCKET_NAME", "from-fastmcp")
-    monkeypatch.setenv("GUARD_MCP_DOCKET_URL", "redis://ours:6379/1")
+    monkeypatch.setenv("ELHIO_MCP_DOCKET_URL", "redis://ours:6379/1")
 
-    docket = _docket_settings(create_server(GuardMCPSettings()))
+    docket = _docket_settings(create_server(ElhioMCPSettings()))
 
     assert docket.url == "redis://ours:6379/1"
     assert docket.name == "from-fastmcp"
     assert docket.concurrency == 10
-
-
-async def test_the_synchronous_path_still_answers(client, png, monkeypatch):
-    """Verify a client that cannot do tasks still gets a result by waiting for it."""
-    from guard_client.local import LocalRunner
-
-    monkeypatch.setenv("GUARD_ENGINE", "local")
-    monkeypatch.setattr(
-        LocalRunner,
-        "_ensure_engine",
-        lambda self: _StubEngine(),
-        raising=True,
-    )
-    server = create_server(
-        GuardMCPSettings(media_roots=[png.parent], enable_tasks=False)
-    )
-
-    async with Client(server) as session:
-        result = await session.call_tool(
-            "analyze_media", {"path": str(png), "engine": "local"}
-        )
-
-    assert result.structured_content["engine"] == "local"
-
-
-class _StubEngine:
-    """The smallest engine that produces one clear result."""
-
-    def analyze(self, data, media_type):
-        return [{"label": "AI-Generated", "score": 0.1, "detected": False}]

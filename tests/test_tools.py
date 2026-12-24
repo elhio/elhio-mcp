@@ -9,21 +9,24 @@ import pytest
 import respx
 
 from conftest import (
+    HEATMAP_URL,
+    MEDIA_URL,
     PREDICTION_ID,
     PREDICTIONS_URL,
     PREDICTORS_URL,
     REACTIONS_URL,
     SHARES_URL,
+    SPACE_ID,
     SPACES_URL,
     TARGET_ID,
     TARGETS_URL,
-    create_response,
+    confirm_response,
     detail_response,
     mock_lifecycle,
     page_response,
     predictor_response,
     reaction_response,
-    result_item,
+    score_entry,
     share_response,
     space_detail_response,
     space_response,
@@ -43,46 +46,65 @@ async def test_analyze_media_runs_the_whole_lifecycle(client, png):
         assert route.called, f"{name} was never called"
 
     data = result.structured_content
-    assert data["engine"] == "cloud"
+    assert data["engine"] == "api"
     assert data["prediction_id"] == str(PREDICTION_ID)
     assert data["max_score"] == 87
-    assert data["results"][0]["target_id"] == str(TARGET_ID)
-    assert data["results"][0]["score"] == 87
+    assert data["scores"][0]["target"]["id"] == str(TARGET_ID)
+    assert data["scores"][0]["target"]["name"] == "Deepfake"
+    assert data["scores"][0]["score"] == 87
 
 
 @respx.mock
-async def test_the_result_carries_no_verdict_of_its_own(client, png):
+async def test_the_result_carries_elhios_verdict_and_none_of_its_own(client, png):
     """
-    Verify that results report raw scores without applying classification verdicts.
+    Verify that a score reports the API's label and that the server adds no verdict.
     """
-    mock_lifecycle(results=[result_item(score=40)])
+    mock_lifecycle(scores=[score_entry(score=40, label="Authentic")])
 
     async with client as session:
         result = await session.call_tool("analyze_media", {"path": str(png)})
 
     data = result.structured_content
-    assert set(data) == {"engine", "prediction_id", "max_score", "results"}
-    assert set(data["results"][0]) <= {
-        "target_id",
+    assert set(data) == {
+        "engine",
+        "prediction_id",
+        "max_score",
+        "scores",
+        "picture_url",
+        "overlays",
+        "media_url",
+        "media_expires_at",
+    }
+    assert set(data["scores"][0]) == {
+        "target",
         "score",
         "label",
         "description",
         "detected",
         "matches",
     }
+    assert data["scores"][0]["label"] == "Authentic"
+    assert data["scores"][0]["detected"] is None
     assert data["max_score"] == 40
 
 
 @respx.mock
-async def test_results_drop_presigned_media_urls(client, png):
-    """Verify that presigned media URLs are dropped from the final analysis result."""
+async def test_the_result_carries_the_heatmap_the_overlays_and_the_media(client, png):
+    """Verify that the signed links of an API result reach the agent."""
     mock_lifecycle()
 
     async with client as session:
         result = await session.call_tool("analyze_media", {"path": str(png)})
 
-    assert "media_url" not in str(result.structured_content)
-    assert "media_key" not in str(result.structured_content)
+    data = result.structured_content
+    assert data["picture_url"] == HEATMAP_URL
+    assert data["media_url"] == MEDIA_URL
+    assert data["media_expires_at"] is None
+    overlay = data["overlays"][0]
+    assert overlay["overlay"]["code"] == "pred_heatmap"
+    assert overlay["status"] == "completed"
+    assert overlay["output_url"] == HEATMAP_URL
+    assert overlay["drawn"] is True
 
 
 @respx.mock
@@ -90,7 +112,7 @@ async def test_estimate_tokens_reads_the_space_multiplier(client, png):
     """
     Verify that estimate_tokens fetches and applies the space predictor multiplier.
     """
-    respx.get(f"{SPACES_URL}/{space_response()['id']}").mock(
+    respx.get(f"{SPACES_URL}/{SPACE_ID}").mock(
         return_value=httpx.Response(200, json=space_detail_response())
     )
 
@@ -106,7 +128,7 @@ async def test_estimate_tokens_reads_the_space_multiplier(client, png):
 @respx.mock
 async def test_estimate_with_an_explicit_multiplier_makes_no_request(client, png):
     """Verify that providing an explicit multiplier skips the space lookup request."""
-    route = respx.get(f"{SPACES_URL}/{space_response()['id']}").mock(
+    route = respx.get(f"{SPACES_URL}/{SPACE_ID}").mock(
         return_value=httpx.Response(200, json=space_detail_response())
     )
 
@@ -117,8 +139,8 @@ async def test_estimate_with_an_explicit_multiplier_makes_no_request(client, png
 
 
 @respx.mock
-async def test_get_prediction_returns_the_stored_results(client):
-    """Verify that get_prediction returns the status and the stored target results."""
+async def test_get_prediction_returns_the_stored_scores(client):
+    """Verify that get_prediction returns the status, the scores and the links."""
     respx.get(f"{PREDICTIONS_URL}/{PREDICTION_ID}").mock(
         return_value=httpx.Response(200, json=detail_response())
     )
@@ -132,13 +154,17 @@ async def test_get_prediction_returns_the_stored_results(client):
     assert data["id"] == str(PREDICTION_ID)
     assert data["status"] == "completed"
     assert data["payed_tokens"] == 3
-    assert data["results"][0]["score"] == 87
-    assert data["results"][0]["target_id"] == str(TARGET_ID)
+    assert data["scores"][0]["score"] == 87
+    assert data["scores"][0]["target"]["id"] == str(TARGET_ID)
+    assert data["scores"][0]["label"] == "AI-generated or manipulated"
+    assert data["picture_url"] == HEATMAP_URL
+    assert data["overlays"][0]["output_url"] == HEATMAP_URL
+    assert data["media_url"] == MEDIA_URL
 
 
 @respx.mock
 async def test_get_prediction_names_the_lab_of_a_labs_prediction(client):
-    """Verify a lab's prediction, which has no space, reports its lab instead."""
+    """Verify that a lab's prediction, which has no space, reports its lab."""
     lab_id = "77777777-7777-7777-7777-777777777777"
     respx.get(f"{PREDICTIONS_URL}/{PREDICTION_ID}").mock(
         return_value=httpx.Response(
@@ -160,12 +186,10 @@ async def test_get_prediction_names_the_lab_of_a_labs_prediction(client):
 
 
 @respx.mock
-async def test_get_prediction_has_no_results_while_processing(client):
-    """Verify that a prediction still in the processing state returns empty results."""
+async def test_get_prediction_has_no_scores_while_processing(client):
+    """Verify that a prediction still in the processing state returns empty scores."""
     respx.get(f"{PREDICTIONS_URL}/{PREDICTION_ID}").mock(
-        return_value=httpx.Response(
-            200, json=detail_response("processing", result_payload=None)
-        )
+        return_value=httpx.Response(200, json=detail_response("processing"))
     )
 
     async with client as session:
@@ -174,17 +198,17 @@ async def test_get_prediction_has_no_results_while_processing(client):
         )
 
     assert result.structured_content["status"] == "processing"
-    assert result.structured_content["results"] == []
+    assert result.structured_content["scores"] == []
+    assert result.structured_content["overlays"] == []
+    assert result.structured_content["picture_url"] is None
 
 
 @respx.mock
 async def test_list_predictions_reports_the_next_page(client):
     """Verify that list_predictions correctly calculates pagination and next_skip."""
     items = [
-        create_response(id=f"0000000{n}-0000-0000-0000-000000000000") for n in range(2)
+        confirm_response(id=f"0000000{n}-0000-0000-0000-000000000000") for n in range(2)
     ]
-    for item in items:
-        item.pop("upload_data")
     respx.get(PREDICTIONS_URL).mock(
         return_value=httpx.Response(200, json=page_response(items, count=10))
     )
@@ -209,10 +233,8 @@ async def test_the_last_page_ends_the_walk(client):
     at the same offset, so an agent paging to the end looped.
     """
     items = [
-        create_response(id=f"0000000{n}-0000-0000-0000-000000000000") for n in range(2)
+        confirm_response(id=f"0000000{n}-0000-0000-0000-000000000000") for n in range(2)
     ]
-    for item in items:
-        item.pop("upload_data")
     respx.get(PREDICTIONS_URL).mock(
         return_value=httpx.Response(200, json=page_response(items, count=10))
     )
@@ -269,20 +291,38 @@ async def test_list_spaces(client):
 
 
 @respx.mock
-async def test_get_space_exposes_tasks_and_thresholds(client):
-    """Verify that get_space exposes detailed enabled targets and score thresholds."""
-    space_id = space_response()["id"]
-    respx.get(f"{SPACES_URL}/{space_id}").mock(
+async def test_list_spaces_searches_by_name_and_across_organizations(client):
+    """Verify that list_spaces passes the search and the organizations switch on."""
+    route = respx.get(SPACES_URL).mock(
+        return_value=httpx.Response(200, json=page_response([space_response()]))
+    )
+
+    async with client as session:
+        await session.call_tool(
+            "list_spaces", {"search": " test ", "include_organizations": True}
+        )
+
+    params = route.calls.last.request.url.params
+    assert params["search"] == "test"
+    assert params["include_organizations"] == "true"
+
+
+@respx.mock
+async def test_get_space_exposes_targets_and_accepted_media(client):
+    """Verify that get_space exposes the enabled targets and the media a space takes."""
+    respx.get(f"{SPACES_URL}/{SPACE_ID}").mock(
         return_value=httpx.Response(200, json=space_detail_response())
     )
 
     async with client as session:
-        result = await session.call_tool("get_space", {"space_id": space_id})
+        result = await session.call_tool("get_space", {"space_id": str(SPACE_ID)})
 
     data = result.structured_content
     assert data["predictor_multiplier"] == 3
     assert data["enabled_targets"][0]["name"] == "Deepfake"
-    assert data["target_thresholds"][0]["hide_threshold"] == 80
+    assert data["enabled_media"] == ["image", "video"]
+    assert data["max_media_size"] == 52428800
+    assert "target_thresholds" not in data
 
 
 @respx.mock
@@ -344,20 +384,23 @@ async def test_share_result(client):
             {"prediction_id": str(PREDICTION_ID), "target_id": str(TARGET_ID)},
         )
 
-    assert result.structured_content["share_url"].startswith("https://")
+    data = result.structured_content
+    assert data["share_url"].startswith("https://")
+    assert data["picture_url"] == HEATMAP_URL
+    assert data["score"]["target"]["name"] == "Deepfake"
 
 
 @respx.mock
 async def test_spaces_resource_lists_every_space(client):
     """
-    Verify that the guard://spaces resource successfully lists all available spaces.
+    Verify that the elhio://spaces resource successfully lists all available spaces.
     """
     respx.get(SPACES_URL).mock(
         return_value=httpx.Response(200, json=page_response([space_response()]))
     )
 
     async with client as session:
-        contents = await session.read_resource("guard://spaces")
+        contents = await session.read_resource("elhio://spaces")
 
     assert "Test Space" in contents[0].text
 
