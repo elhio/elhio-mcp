@@ -24,7 +24,7 @@ import os
 from pathlib import Path
 from typing import Annotated, List, Literal, Optional, Tuple
 
-from elhio import ENV_FILE_VAR
+from elhio import DEFAULT_ENV_FILE, ENV_FILE_VAR
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -79,7 +79,7 @@ class ElhioMCPSettings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="ELHIO_MCP_",
-        env_file=".env",
+        env_file=DEFAULT_ENV_FILE,
         env_file_encoding="utf-8",
         env_ignore_empty=True,
         extra="ignore",
@@ -173,16 +173,16 @@ def get_settings() -> ElhioMCPSettings:
     Returns:
         The active `ElhioMCPSettings` instance.
 
-    Note:
+    Notes:
         Tests that manipulate the environment must call `reset_settings()` afterwards,
         otherwise the first test to read settings fixes them for the whole session.
     """
     global _settings
     if _settings is None:
-        # the client reads ELHIO_ENV_FILE in place of `.env`, so this must as well, or
+        # The client reads ELHIO_ENV_FILE in place of `.env`, so this must as well, or
         # the two halves of one configuration come from different files
         _settings = ElhioMCPSettings(
-            _env_file=os.environ.get(ENV_FILE_VAR) or ".env"  # type: ignore[call-arg]
+            _env_file=os.environ.get(ENV_FILE_VAR) or DEFAULT_ENV_FILE  # type: ignore[call-arg]
         )
     return _settings
 

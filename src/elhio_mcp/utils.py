@@ -16,7 +16,7 @@ Examples:
 
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, Optional
+from typing import Any, Dict
 
 from elhio import MAX_LIMIT
 from pydantic import BaseModel
@@ -26,31 +26,27 @@ from .schemas import ListPage
 __all__ = ["clamp_limit", "to_dict", "to_page"]
 
 
-def to_dict(model: BaseModel, *, drop: Iterable[str] = ()) -> Dict[str, Any]:
+def to_dict(model: BaseModel) -> Dict[str, Any]:
     """
     Render a model as a JSON-ready dictionary without its empty fields.
 
     Args:
         model: Any pydantic model from the client.
-        drop: Field names to leave out.
 
     Returns:
         The model's fields with `None` values removed. UUIDs and datetimes come out as
         strings, so the result is safe to return straight from a tool.
     """
-    removed = frozenset(drop)
-    dumped = model.model_dump(mode="json", exclude_none=True)
-    return {key: value for key, value in dumped.items() if key not in removed}
+    return model.model_dump(mode="json", exclude_none=True)
 
 
-def to_page(page: Any, *, skip: int, drop: Iterable[str] = ()) -> ListPage:
+def to_page(page: Any, *, skip: int) -> ListPage:
     """
     Convert a client `Page` into the listing shape tools return.
 
     Args:
         page: A `Page` of any record type.
         skip: The offset that produced this page, used to compute the next one.
-        drop: Extra field names to remove from each record.
 
     Returns:
         A `ListPage` carrying the trimmed records and the offset for the next page.
@@ -66,7 +62,7 @@ def to_page(page: Any, *, skip: int, drop: Iterable[str] = ()) -> ListPage:
         end never stops. Comparing `skip + len(items)` against the total is what the
         client's own documentation tells callers to do instead.
     """
-    items = [to_dict(item, drop=drop) for item in page.data]
+    items = [to_dict(item) for item in page.data]
     seen = skip + len(items)
     has_more = seen < page.count
     return ListPage(
@@ -77,17 +73,14 @@ def to_page(page: Any, *, skip: int, drop: Iterable[str] = ()) -> ListPage:
     )
 
 
-def clamp_limit(limit: Optional[int], *, default: int = 20) -> int:
+def clamp_limit(limit: int) -> int:
     """
     Keep a caller-supplied page size inside what the API accepts.
 
     Args:
-        limit: The requested page size, if any.
-        default: The size to use when none was requested.
+        limit: The requested page size.
 
     Returns:
         A page size between 1 and the API maximum of 100.
     """
-    if limit is None:
-        return default
-    return max(1, min(int(limit), MAX_LIMIT))
+    return max(1, min(limit, MAX_LIMIT))

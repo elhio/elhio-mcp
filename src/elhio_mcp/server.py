@@ -26,7 +26,7 @@ from typing import List, Optional
 
 from fastmcp import FastMCP
 
-from . import resources
+from . import __version__, resources
 from .middleware import build_middleware
 from .settings import ElhioMCPSettings, get_settings
 from .tools import register_all
@@ -79,7 +79,7 @@ def create_server(settings: Optional[ElhioMCPSettings] = None) -> FastMCP:
     mcp: FastMCP = FastMCP(
         name="elhio",
         instructions=INSTRUCTIONS.strip(),
-        version=_version(),
+        version=__version__,
         middleware=build_middleware(settings),
         mask_error_details=settings.mask_error_details,
     )
@@ -93,28 +93,19 @@ def create_server(settings: Optional[ElhioMCPSettings] = None) -> FastMCP:
 
 def _register_tasks_extension(mcp: FastMCP, settings: ElhioMCPSettings) -> None:
     """
-    Enable background task execution, when the tasks package is installed.
+    Enable background task execution.
 
     Args:
         mcp: The server to register the extension on.
         settings: Supplies the task backend, read from `ELHIO_MCP_DOCKET_*`.
 
     Notes:
-        Tools declared with `task=TaskConfig(mode="optional")` still run, synchronously,
-        when the extension is absent. Failing to start over a missing optional
-        extension would be a worse trade than running the slow path.
-
         Each backend setting is passed only when it was set. The extension drops `None`
         overrides, so an unset one falls through to its own `FASTMCP_DOCKET_*` variable
         and then to the FastMCP default, which keeps both spellings working.
     """
-    try:
-        from fastmcp_tasks import TasksExtension
-    except ImportError:  # pragma: no cover
-        logging.getLogger("elhio_mcp").warning(
-            "fastmcp-tasks is not installed; analyze_media will run synchronously."
-        )
-        return
+    from fastmcp_tasks import TasksExtension
+
     mcp.add_extension(
         TasksExtension(
             url=settings.docket_url,
@@ -122,18 +113,6 @@ def _register_tasks_extension(mcp: FastMCP, settings: ElhioMCPSettings) -> None:
             concurrency=settings.docket_concurrency,
         )
     )
-
-
-def _version() -> str:
-    """
-    Get the installed version of this package.
-
-    Returns:
-        The distribution version, or `0.0.0+unknown` when the package is not installed.
-    """
-    from . import __version__
-
-    return __version__
 
 
 def _configure_logging(settings: ElhioMCPSettings) -> None:

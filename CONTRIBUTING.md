@@ -168,7 +168,9 @@ injected `handle` and `progress` parameters are deliberately left undocumented, 
 **Every Elhio error must become an actionable message.** `errors.py` maps the client's hierarchy to `ToolError` text 
 that names the variable to set or the tool to call next. An agent that reads "unauthorized" retries; one that reads 
 "set ELHIO_API_KEY in the server environment" stops and tells the user. Add a case to `to_tool_error` and to 
-`tests/test_errors.py` whenever the client grows an exception.
+`tests/test_errors.py` whenever the client grows an exception. Each tool does the translation itself, with 
+`except ElhioError as exc: raise to_tool_error(exc) from exc`. Nothing outside the tool body can, because FastMCP 
+replaces a raw exception with a generic error before any middleware sees it.
 
 **A missing API key must not stop the server from starting.** `AsyncElhioClient` raises at construction when no key 
 resolves. `elhio_client()` catches that and reports it per tool call instead, because a client that cannot start the 
@@ -182,9 +184,9 @@ extension is registered, so the setting must control both the extension and the 
 MCP session ends, which pytest-asyncio waits on forever. That is why `tests/conftest.py` disables tasks and 
 `tests/test_tasks.py` drives `tests/task_probe.py` as a subprocess instead. If you touch the task wiring, run that test.
 
-**FastMCP 4 is a pre-release.** The pin in `pyproject.toml` is exact for a reason. Keep FastMCP-specific imports 
-confined to `server.py`, `middleware.py` and the tool decorators, so a breaking change in a pre-release touches few 
-files.
+**FastMCP is held to one major version.** The range in `pyproject.toml` stops below FastMCP 5. Keep FastMCP imports 
+to the server wiring (`server.py`, `middleware.py`, `resources.py`, `tools/`) and to `ToolError` in `errors.py`, so 
+`client.py`, `media.py`, `schemas.py`, `settings.py` and `utils.py` stay free of the framework.
 
 **A release tag must match the package version.** A release tag such as `v0.2.0` publishes `elhio-mcp` 0.2.0, and the 
 release workflow refuses it unless `pyproject.toml` carries that version and the tag sits on `main`. It publishes the 

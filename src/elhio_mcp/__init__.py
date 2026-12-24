@@ -38,12 +38,12 @@ def create_server(settings: Optional[ElhioMCPSettings] = None) -> FastMCP:
     Build a fully wired server instance.
 
     Args:
-        settings: Overrides the process settings. Mainly used for testing.
+        settings: Overrides the process settings. Mainly for tests.
 
     Returns:
         The `FastMCP` server, with every tool, resource, and middleware attached.
 
-    Note:
+    Notes:
         The import is deferred so that reading `elhio_mcp.__version__` does not drag in
         FastMCP and the Elhio client.
     """

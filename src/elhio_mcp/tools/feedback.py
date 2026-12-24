@@ -6,7 +6,7 @@ Elhio learns from. A share turns one result into a link that can be opened witho
 an API key, so a moderator can look at the media themselves.
 
 Both act on a specific `(prediction_id, target_id)` pair, because a single prediction
-carries one result per detection target and the two operations are only meaningful about
+carries one score per detection target and the two operations are only meaningful about
 one of them at a time. The prediction id comes from `analyze_media` or
 `get_prediction`, and the target id from `target.id` of an entry in their `scores`.
 
@@ -53,13 +53,13 @@ def register(mcp: FastMCP) -> None:
         handle: ElhioClientHandle = Shared(elhio_client),
     ) -> Dict[str, Any]:
         """
-        Tell Elhio whether one detection result was right.
+        Tell Elhio whether one score was right.
 
         Args:
-            prediction_id: The prediction the result belongs to.
-            target_id: Which detection target's result is being judged. Take it from
-                `target.id` of the entry in `scores` being judged.
-            is_positive: True when the result was correct, False when it was wrong.
+            prediction_id: The prediction the score belongs to.
+            target_id: Which detection target's score is being judged. Take it from
+                `target.id` of that entry in `scores`.
+            is_positive: True when the score was correct, False when it was wrong.
             description: Up to 255 characters explaining the judgment. Say what the
                 media actually shows, not what the score should have been.
 
@@ -105,7 +105,7 @@ def register(mcp: FastMCP) -> None:
         Returns:
             The share, including the URL to hand to a person and when it expires.
 
-        Note:
+        Notes:
             The link shows the analyzed media to whoever holds it. Do not post one
             somewhere public without checking that is intended.
 

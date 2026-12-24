@@ -46,7 +46,6 @@ class _FakeEngine:
 @pytest.fixture
 def local_server(settings, monkeypatch, tmp_path):
     """A server whose client runs on-device against the fake engine."""
-    monkeypatch.delenv("ELHIO_API_KEY", raising=False)
     monkeypatch.setenv("ELHIO_ENGINE", "local")
     server = create_server(settings)
 
@@ -115,7 +114,6 @@ async def test_match_evidence_survives_intact(local_server, png):
 
 
 async def test_a_missing_engine_explains_how_to_install_it(settings, monkeypatch, png):
-    monkeypatch.delenv("ELHIO_API_KEY", raising=False)
     monkeypatch.setenv("ELHIO_ENGINE", "local")
     server = create_server(settings)
 

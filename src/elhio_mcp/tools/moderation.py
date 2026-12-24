@@ -104,7 +104,7 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
         """
         client = handle.require()
 
-        await progress.set_total(3)
+        await progress.set_total(2)
         await progress.set_message("checking media")
         resolved = resolve_media_path(path, settings=settings)
         describe_media(resolved)
@@ -126,9 +126,6 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
             )
         except ElhioError as exc:
             raise to_tool_error(exc) from exc
-        await progress.increment()
-
-        await progress.set_message("done")
         await progress.increment()
         return AnalysisResult.from_detection(detection)
 

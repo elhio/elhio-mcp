@@ -639,9 +639,6 @@ source = { editable = "." }
 dependencies = [
     { name = "elhio" },
     { name = "fastmcp", extra = ["tasks"] },
-    { name = "fastmcp-slim", extra = ["client", "server"] },
-    { name = "fastmcp-tasks" },
-    { name = "httpx" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
 ]
@@ -653,6 +650,7 @@ local = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "httpx" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -668,16 +666,14 @@ requires-dist = [
     { name = "elhio", specifier = ">=0.1.1,<0.2" },
     { name = "elhio", extras = ["local"], marker = "extra == 'local'", specifier = ">=0.1.1,<0.2" },
     { name = "fastmcp", extras = ["tasks"], specifier = ">=4.1.1,<5" },
-    { name = "fastmcp-slim", extras = ["client", "server"], specifier = ">=4.1.1,<5" },
-    { name = "fastmcp-tasks", specifier = ">=4.1.1,<5" },
-    { name = "httpx", specifier = ">=0.28.1,<1" },
     { name = "pydantic", specifier = ">=2.0" },
-    { name = "pydantic-settings", specifier = ">=2.0" },
+    { name = "pydantic-settings", specifier = ">=2.7" },
 ]
 provides-extras = ["local"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "httpx", specifier = ">=0.28.1,<1" },
     { name = "mypy", specifier = ">=1.11.0" },
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", specifier = ">=0.24.0" },

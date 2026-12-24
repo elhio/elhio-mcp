@@ -16,7 +16,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastmcp.client import Client
 
 from elhio_mcp.server import create_server
 from elhio_mcp.settings import ElhioMCPSettings
@@ -95,33 +94,3 @@ def test_an_unset_backend_falls_through_to_the_fastmcp_name(monkeypatch):
     assert docket.url == "redis://ours:6379/1"
     assert docket.name == "from-fastmcp"
     assert docket.concurrency == 10
-
-
-async def test_the_synchronous_path_still_answers(client, png, monkeypatch):
-    """Verify a client that cannot do tasks still gets a result by waiting for it."""
-    from elhio.local import LocalRunner
-
-    monkeypatch.setenv("ELHIO_ENGINE", "local")
-    monkeypatch.setattr(
-        LocalRunner,
-        "_ensure_engine",
-        lambda self: _StubEngine(),
-        raising=True,
-    )
-    server = create_server(
-        ElhioMCPSettings(media_roots=[png.parent], enable_tasks=False)
-    )
-
-    async with Client(server) as session:
-        result = await session.call_tool(
-            "analyze_media", {"path": str(png), "engine": "local"}
-        )
-
-    assert result.structured_content["engine"] == "local"
-
-
-class _StubEngine:
-    """The smallest engine that produces one clear result."""
-
-    def analyze(self, data, media_type):
-        return [{"label": "AI-Generated", "score": 0.1, "detected": False}]

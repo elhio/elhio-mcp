@@ -35,11 +35,7 @@ from elhio import (
 )
 from pydantic import AfterValidator, BaseModel, Field
 
-__all__ = [
-    "PredictionSummary",
-    "AnalysisResult",
-    "ListPage",
-]
+__all__ = ["AnalysisResult", "ListPage", "PredictionSummary"]
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -110,16 +106,7 @@ class AnalysisResult(BaseModel):
             The same result with its computed values written out. `max_score` and
             `picture_url` are the client's own properties, not a recomputation.
         """
-        return cls(
-            engine=detection.engine,
-            prediction_id=detection.prediction_id,
-            max_score=detection.max_score,
-            scores=list(detection.scores),
-            picture_url=detection.picture_url,
-            overlays=list(detection.overlays),
-            media_url=detection.media_url,
-            media_expires_at=detection.media_expires_at,
-        )
+        return cls.model_validate(detection, from_attributes=True)
 
 
 class PredictionSummary(BaseModel):
@@ -177,22 +164,7 @@ class PredictionSummary(BaseModel):
             `overlays` are empty while it is still processing, or when it failed
             before producing any.
         """
-        return cls(
-            id=detail.id,
-            status=detail.status,
-            created_at=detail.created_at,
-            media_type=detail.media_type,
-            space_id=detail.space_id,
-            space_name=detail.space_name,
-            lab_id=detail.lab_id,
-            lab_name=detail.lab_name,
-            payed_tokens=detail.payed_tokens,
-            scores=list(detail.scores),
-            picture_url=detail.picture_url,
-            overlays=list(detail.overlays),
-            media_url=detail.media_url,
-            media_expires_at=detail.media_expires_at,
-        )
+        return cls.model_validate(detail, from_attributes=True)
 
 
 class ListPage(BaseModel):

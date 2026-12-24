@@ -30,7 +30,7 @@ from elhio import (
     UnsupportedMediaTypeError,
 )
 
-from conftest import PREDICTION_ID, PREDICTIONS_URL, SPACES_URL, create_response
+from conftest import PREDICTION_ID, SPACES_URL, mock_lifecycle
 from elhio_mcp.errors import to_tool_error
 
 
@@ -94,25 +94,7 @@ async def test_an_api_error_reaches_the_agent_through_a_tool(client):
 async def test_a_timeout_names_the_prediction_to_come_back_to(client, settings, png):
     # a caller may not ask for a wait shorter than one poll, so shorten the default
     settings.default_poll_timeout = 0.01
-    respx.post(PREDICTIONS_URL).mock(
-        return_value=httpx.Response(200, json=create_response())
-    )
-    respx.post("https://s3.test.invalid/bucket").mock(return_value=httpx.Response(204))
-    respx.post(f"{PREDICTIONS_URL}/{PREDICTION_ID}/confirm").mock(
-        return_value=httpx.Response(200, json=create_response(status="processing"))
-    )
-    respx.get(f"{PREDICTIONS_URL}/{PREDICTION_ID}/status").mock(
-        return_value=httpx.Response(
-            200,
-            json={
-                "id": str(PREDICTION_ID),
-                "status": "processing",
-                "user_id": None,
-                "account_id": None,
-                "guest_id": None,
-            },
-        )
-    )
+    mock_lifecycle(status="processing")
 
     async with client as session:
         with pytest.raises(Exception, match=str(PREDICTION_ID)):

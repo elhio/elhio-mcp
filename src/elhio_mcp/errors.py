@@ -12,7 +12,7 @@ message instead of leaking a masked internal error.
 
 Examples:
     ```python
-    from elhio import ElhioAuthError
+    from elhio import ElhioError
     from elhio_mcp.errors import to_tool_error
 
     try:
@@ -62,29 +62,6 @@ class MediaAccessError(ToolError):
     """
 
 
-def _local_engine_hint() -> str:
-    """
-    The install instruction for the optional on-device engine.
-
-    Returns:
-        A sentence naming the extra to install and the engine to use instead.
-    """
-    return (
-        'Install it with: pip install "elhio-mcp[local]". Alternatively call this '
-        "tool with engine='api'."
-    )
-
-
-def _supported_types() -> str:
-    """
-    The accepted media types, ready to interpolate into a message.
-
-    Returns:
-        A comma separated list of MIME types the client can handle.
-    """
-    return ", ".join(sorted(str(item) for item in SUPPORTED_MEDIA_TYPES))
-
-
 def _request_suffix(exc: ElhioAPIError) -> str:
     """
     A trailing reference to the server request id, when there is one.
@@ -116,7 +93,8 @@ def to_tool_error(exc: ElhioError) -> ToolError:
     """
     if isinstance(exc, LocalEngineNotInstalledError):
         return ToolError(
-            f"The on-device engine is not installed. {_local_engine_hint()}"
+            "The on-device engine is not installed. Install it with: pip install "
+            "\"elhio-mcp[local]\". Alternatively call this tool with engine='api'."
         )
     if isinstance(exc, ElhioLocalModelError):
         return ToolError(
@@ -132,9 +110,8 @@ def to_tool_error(exc: ElhioError) -> ToolError:
         return ToolError(f"The on-device engine failed: {exc}.")
 
     if isinstance(exc, UnsupportedMediaTypeError):
-        return ToolError(
-            f"Unsupported media type: {exc}. Supported: {_supported_types()}."
-        )
+        supported = ", ".join(sorted(str(item) for item in SUPPORTED_MEDIA_TYPES))
+        return ToolError(f"Unsupported media type: {exc}. Supported: {supported}.")
 
     if isinstance(exc, PredictionFailedError):
         return ToolError(

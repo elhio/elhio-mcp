@@ -127,7 +127,7 @@ and to the stored media. These links expire.
 The following tools are exposed by this server, allowing your AI agent to moderate content, check account 
 configurations, and work with Elhio.
 
-* `analyze_media`: Analyze one image or video. Runs as a background task.
+* `analyze_media`: Analyze one image or video. Can run as a background task.
 * `estimate_tokens`: Project the token cost of a file before spending it.
 * `get_prediction`: Fetch a stored prediction and its scores, by id.
 * `list_predictions`: Page through recent predictions.
@@ -179,7 +179,7 @@ obtain and no network access at any point.
 
 ```bash
 # set up the environment
-uv sync --all-extras
+uv sync
 
 # try it by hand
 uv run fastmcp dev inspector elhio_mcp -m

@@ -51,24 +51,6 @@ def _format_size(num_bytes: int) -> str:
     return f"{size:.1f} GB"
 
 
-def _is_contained(path: Path, root: Path) -> bool:
-    """
-    Whether a resolved path sits inside a resolved root.
-
-    Args:
-        path: The candidate file, already resolved.
-        root: An allowed directory, already resolved.
-
-    Returns:
-        True when `path` is `root` or lives beneath it.
-    """
-    try:
-        path.relative_to(root)
-    except ValueError:
-        return False
-    return True
-
-
 def resolve_media_path(
     raw_path: str, *, settings: Optional[ElhioMCPSettings] = None
 ) -> Path:
@@ -116,7 +98,7 @@ def resolve_media_path(
 
     if not settings.allow_any_path:
         roots = settings.resolved_media_roots()
-        if not any(_is_contained(resolved, root) for root in roots):
+        if not any(resolved.is_relative_to(root) for root in roots):
             allowed = ", ".join(str(root) for root in roots)
             raise MediaAccessError(
                 f"Reading {resolved} is not allowed. This server only accepts media "

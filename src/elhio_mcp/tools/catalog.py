@@ -3,8 +3,8 @@ Reading the catalog behind a space: detection targets and predictors.
 
 A detection target is one thing Elhio looks for, such as violence. A predictor is
 the model that runs them. Both are read-only reference data, and both matter when an
-agent needs to map a `target_id` in a result back to something it can name, or when it
-is explaining why a space costs what it costs.
+agent wants to know what Elhio can check for before it has a result, or when it is
+explaining why a space costs what it costs.
 
 Examples:
     ```python

@@ -37,12 +37,9 @@ classifiers = [
 ]
 dependencies = [
     "fastmcp[tasks]>=4.1.1,<5",
-    "fastmcp-slim[client,server]>=4.1.1,<5",
-    "fastmcp-tasks>=4.1.1,<5",
     "elhio>=0.1.1,<0.2",
-    "httpx>=0.28.1,<1",
     "pydantic>=2.0",
-    "pydantic-settings>=2.0",
+    "pydantic-settings>=2.7",
 ]
 
 [project.optional-dependencies]
@@ -61,6 +58,7 @@ Changelog = "https://github.com/elhio/elhio-mcp/releases"
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
+    "httpx>=0.28.1,<1",
     "respx>=0.21.1",
     "ruff>=0.6.0",
     "mypy>=1.11.0",
@@ -119,12 +117,11 @@ extend-immutable-calls = [
 "tests/**" = ["D"]
 "scripts/**" = ["D101", "D102", "D103", "D107"]
 "src/elhio_mcp/tools/**" = ["D417"]
-"src/elhio_mcp/resources.py" = ["D417"]
 
 [tool.mypy]
 packages = ["elhio_mcp"]
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["elhio_local", "elhio_local.*", "fastmcp_tasks", "fastmcp_tasks.*"]
+module = ["elhio_local", "elhio_local.*"]
 ignore_missing_imports = true

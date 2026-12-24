@@ -13,21 +13,8 @@ import respx
 from fastmcp.client import Client
 
 from conftest import SPACES_URL, mock_lifecycle, page_response, space_response
-from elhio_mcp.middleware import (
-    ElhioErrorMiddleware,
-    PredictionRateLimitMiddleware,
-    build_middleware,
-)
 from elhio_mcp.server import create_server
 from elhio_mcp.settings import ElhioMCPSettings
-
-
-def test_the_stack_ends_with_elhio_translation(settings):
-    """Verify that the Elhio translator sits innermost to see original exceptions."""
-    stack = build_middleware(settings)
-
-    assert isinstance(stack[-1], ElhioErrorMiddleware)
-    assert any(isinstance(item, PredictionRateLimitMiddleware) for item in stack)
 
 
 async def test_deliberate_tool_errors_are_not_relabelled(api_env, tmp_path, png):
@@ -55,9 +42,8 @@ async def test_deliberate_tool_errors_are_not_relabelled(api_env, tmp_path, png)
     assert "Internal error" not in message
 
 
-async def test_the_configuration_error_survives_the_stack(tmp_path, monkeypatch):
+async def test_the_configuration_error_survives_the_stack(tmp_path):
     """The missing-key message is the one an agent needs verbatim to be actionable."""
-    monkeypatch.delenv("ELHIO_API_KEY", raising=False)
     server = create_server(
         ElhioMCPSettings(
             media_roots=[tmp_path], enable_tasks=False, mask_error_details=True

@@ -16,10 +16,11 @@ from conftest import (
     PREDICTORS_URL,
     REACTIONS_URL,
     SHARES_URL,
+    SPACE_ID,
     SPACES_URL,
     TARGET_ID,
     TARGETS_URL,
-    create_response,
+    confirm_response,
     detail_response,
     mock_lifecycle,
     page_response,
@@ -111,7 +112,7 @@ async def test_estimate_tokens_reads_the_space_multiplier(client, png):
     """
     Verify that estimate_tokens fetches and applies the space predictor multiplier.
     """
-    respx.get(f"{SPACES_URL}/{space_response()['id']}").mock(
+    respx.get(f"{SPACES_URL}/{SPACE_ID}").mock(
         return_value=httpx.Response(200, json=space_detail_response())
     )
 
@@ -127,7 +128,7 @@ async def test_estimate_tokens_reads_the_space_multiplier(client, png):
 @respx.mock
 async def test_estimate_with_an_explicit_multiplier_makes_no_request(client, png):
     """Verify that providing an explicit multiplier skips the space lookup request."""
-    route = respx.get(f"{SPACES_URL}/{space_response()['id']}").mock(
+    route = respx.get(f"{SPACES_URL}/{SPACE_ID}").mock(
         return_value=httpx.Response(200, json=space_detail_response())
     )
 
@@ -206,10 +207,8 @@ async def test_get_prediction_has_no_scores_while_processing(client):
 async def test_list_predictions_reports_the_next_page(client):
     """Verify that list_predictions correctly calculates pagination and next_skip."""
     items = [
-        create_response(id=f"0000000{n}-0000-0000-0000-000000000000") for n in range(2)
+        confirm_response(id=f"0000000{n}-0000-0000-0000-000000000000") for n in range(2)
     ]
-    for item in items:
-        item.pop("upload_data")
     respx.get(PREDICTIONS_URL).mock(
         return_value=httpx.Response(200, json=page_response(items, count=10))
     )
@@ -234,10 +233,8 @@ async def test_the_last_page_ends_the_walk(client):
     at the same offset, so an agent paging to the end looped.
     """
     items = [
-        create_response(id=f"0000000{n}-0000-0000-0000-000000000000") for n in range(2)
+        confirm_response(id=f"0000000{n}-0000-0000-0000-000000000000") for n in range(2)
     ]
-    for item in items:
-        item.pop("upload_data")
     respx.get(PREDICTIONS_URL).mock(
         return_value=httpx.Response(200, json=page_response(items, count=10))
     )
@@ -313,13 +310,12 @@ async def test_list_spaces_searches_by_name_and_across_organizations(client):
 @respx.mock
 async def test_get_space_exposes_targets_and_accepted_media(client):
     """Verify that get_space exposes the enabled targets and the media a space takes."""
-    space_id = space_response()["id"]
-    respx.get(f"{SPACES_URL}/{space_id}").mock(
+    respx.get(f"{SPACES_URL}/{SPACE_ID}").mock(
         return_value=httpx.Response(200, json=space_detail_response())
     )
 
     async with client as session:
-        result = await session.call_tool("get_space", {"space_id": space_id})
+        result = await session.call_tool("get_space", {"space_id": str(SPACE_ID)})
 
     data = result.structured_content
     assert data["predictor_multiplier"] == 3

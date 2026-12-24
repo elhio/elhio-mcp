@@ -12,7 +12,7 @@ from fastmcp.client import Client
 
 from conftest import API_KEY, png_bytes
 from elhio_mcp.server import create_server
-from elhio_mcp.settings import ElhioMCPSettings, reset_settings
+from elhio_mcp.settings import ElhioMCPSettings
 
 EXPECTED_TOOLS = {
     "analyze_media",
@@ -73,14 +73,13 @@ async def test_config_resource_reports_readiness_without_the_key(client):
     assert API_KEY not in contents[0].text
 
 
-async def test_missing_credentials_do_not_stop_the_server(settings, monkeypatch):
+async def test_missing_credentials_do_not_stop_the_server(settings):
     """
     Verify missing credentials surface as tool errors rather than startup crashes.
 
     A client that cannot start the server shows the user nothing beyond "failed", so
     the diagnosis has to travel in a tool result instead.
     """
-    monkeypatch.delenv("ELHIO_API_KEY", raising=False)
     server = create_server(settings)
 
     async with Client(server) as session:
@@ -96,7 +95,6 @@ async def test_local_engine_needs_no_api_key(settings, monkeypatch):
     """
     Verify that the local engine can initialize and report readiness without a key.
     """
-    monkeypatch.delenv("ELHIO_API_KEY", raising=False)
     monkeypatch.setenv("ELHIO_ENGINE", "local")
     server = create_server(settings)
 
@@ -142,7 +140,6 @@ def test_settings_read_media_roots_from_a_delimited_string(monkeypatch, tmp_path
     other = tmp_path / "other"
     other.mkdir()
     monkeypatch.setenv("ELHIO_MCP_MEDIA_ROOTS", f"{tmp_path}{os.pathsep}{other}")
-    reset_settings()
 
     settings = ElhioMCPSettings()
 
@@ -152,6 +149,5 @@ def test_settings_read_media_roots_from_a_delimited_string(monkeypatch, tmp_path
 def test_the_billable_budget_reads_its_env_name(monkeypatch):
     """Verify the prediction budget is read from its `ELHIO_MCP_` variable."""
     monkeypatch.setenv("ELHIO_MCP_PREDICTION_REQUESTS_PER_MINUTE", "7")
-    reset_settings()
 
     assert ElhioMCPSettings().prediction_requests_per_minute == 7.0

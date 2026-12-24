@@ -1,9 +1,10 @@
 """
 The shared `AsyncElhioClient` every tool talks to.
 
-One client is built for the life of the server and injected into tools with FastMCP's
-`Shared` dependency. This allows a single `httpx` connection pool to be reused across
-calls instead of initiating a new TLS handshake per tool invocation.
+One client is built for the life of the server, plus one for the background task
+worker, and injected into tools with FastMCP's `Shared` dependency. This allows a
+single `httpx` connection pool to be reused across calls instead of initiating a new
+TLS handshake per tool invocation.
 
 Building it can fail: `AsyncElhioClient` raises when the API engine is selected and no
 API key resolves. That failure is captured rather than raised, because a server that
@@ -12,9 +13,10 @@ to say why. Instead, every tool call reports the real problem and names the vari
 set, and the `elhio://config` resource shows what the server resolved.
 
 Examples:
-```python
+    ```python
     from fastmcp.dependencies import Shared
     from elhio_mcp.client import ElhioClientHandle, elhio_client
+
 
     @mcp.tool
     async def my_tool(
@@ -29,7 +31,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, Optional
+from typing import Any, AsyncIterator, Dict, Optional
 
 from elhio import AsyncElhioClient, ElhioError, Engine, EnvSource
 
@@ -64,16 +66,6 @@ class ElhioClientHandle:
         self.client = client
         self.error = error
 
-    @property
-    def is_ready(self) -> bool:
-        """
-        Whether tools can run.
-
-        Returns:
-            True when a client was built.
-        """
-        return self.client is not None
-
     def require(self) -> AsyncElhioClient:
         """
         The client, or an error explaining how to configure the server.
@@ -89,7 +81,7 @@ class ElhioClientHandle:
             raise configuration_error(str(self.error) if self.error else None)
         return self.client
 
-    def describe(self) -> dict[str, object]:
+    def describe(self) -> Dict[str, Any]:
         """
         A redacted view of the resolved configuration, safe to hand to an agent.
 
@@ -140,14 +132,16 @@ async def elhio_client() -> AsyncIterator[ElhioClientHandle]:
     Build the shared client for the life of the server.
 
     Yields:
-        A `ElhioClientHandle` wrapping the client, or the error that prevented it.
+        An `ElhioClientHandle` wrapping the client, or the error that prevented it.
 
     Notes:
         This is the factory passed to FastMCP's `Shared`, which caches it by function
         identity. Every tool that declares `Shared(elhio_client)` therefore receives
         the same handle, and the client is closed once when the server shuts down.
+
+        A background task runs in the task worker, which resolves `Shared` on its own
+        and so holds a second client.
     """
-    handle: ElhioClientHandle
     try:
         client = AsyncElhioClient()
     except ElhioError as exc:
