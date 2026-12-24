@@ -147,7 +147,7 @@ def test_settings_read_media_roots_from_a_delimited_string(monkeypatch, tmp_path
 
 
 def test_the_billable_budget_reads_its_env_name(monkeypatch):
-    """Verify the prediction budget is read from its `ELHIO_MCP_` variable."""
+    """Verify that the prediction budget is read from its `ELHIO_MCP_` variable."""
     monkeypatch.setenv("ELHIO_MCP_PREDICTION_REQUESTS_PER_MINUTE", "7")
 
     assert ElhioMCPSettings().prediction_requests_per_minute == 7.0

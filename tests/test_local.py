@@ -76,7 +76,7 @@ async def test_local_analysis_needs_no_network(local_server, png):
 
 
 async def test_the_label_is_the_engines_verdict_on_the_target(local_server, png):
-    """The target is named under `target`; `label` says what the engine found."""
+    """Verify that `label` is the engine's verdict, and `target` names the target."""
     async with Client(local_server) as session:
         result = await session.call_tool("analyze_media", {"path": str(png)})
 

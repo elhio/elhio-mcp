@@ -388,7 +388,7 @@ def read_yields(sections: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     Describe what a generator or context manager yields.
 
     This is kept apart from the return annotation on purpose. `elhio_client` is
-    annotated `AsyncIterator[ElhioClientHandle]` but yields a `ElhioClientHandle`, and
+    annotated `AsyncIterator[ElhioClientHandle]` but yields an `ElhioClientHandle`, and
     reporting the wrapper as the thing a caller receives would be a lie about the API.
     A reader wants to know what arrives inside the `async with`.
 

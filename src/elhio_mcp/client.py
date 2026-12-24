@@ -92,10 +92,9 @@ class ElhioClientHandle:
             key is reported only as a boolean, never echoed.
 
         Notes:
-            The space and the key are resolved the way the client resolved them, from
-            the environment and then the env file named by `ELHIO_ENV_FILE`. A client
-            for the on-device engine is built without a key, so its existence does not
-            show that one is set.
+            The space and key are looked up as the client does, in the environment and
+            then the file named by `ELHIO_ENV_FILE`. An on-device client is built
+            without a key, so a built client does not imply that one is set.
         """
         if self.client is None:
             return {
@@ -119,9 +118,8 @@ def _local_engine_available() -> bool:
     Whether the optional on-device engine is installed.
 
     Returns:
-        True when `elhio_local` can be found. It is looked up rather than imported,
-        because importing it loads an ONNX runtime, and every agent that reads
-        `elhio://config` asks this question.
+        True when `elhio_local` can be found. It is not imported, because that would
+        load an ONNX runtime just to answer `elhio://config`.
     """
     return importlib.util.find_spec("elhio_local") is not None
 

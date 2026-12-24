@@ -55,12 +55,10 @@ class ElhioErrorHandlingMiddleware(ErrorHandlingMiddleware):
 
     Notes:
         The stock middleware turns every exception it does not know into a protocol
-        error, by default `MCPError(-32603, "Internal error: ...")`. A `ToolError` this
-        server raises on purpose and a `ValidationError` for arguments that do not fit
-        a tool's schema both describe a mistake the agent can correct, so they pass
-        through unchanged and FastMCP reports them as tool results with `isError` set.
-        An agent reading "Internal error" has no reason to believe the fault is its
-        own.
+        error, by default `MCPError(-32603, "Internal error: ...")`, and an agent
+        reading that has no reason to believe the fault is its own. A deliberate
+        `ToolError` and a `ValidationError` for rejected arguments pass through, so
+        FastMCP reports them as tool results with `isError` set.
     """
 
     def _transform_error(

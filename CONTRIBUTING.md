@@ -166,8 +166,8 @@ lift the path check. `settings.env_file()` is the one place that decides. The cl
 `FASTMCP_ENV_FILE`, set in `__init__.py`) all follow it; please do not add a second way to find a file.
 
 **Never make `elhio-local` a hard dependency.** It must stay an extra, and the `local` extra must point at 
-`elhio[local]` rather than the engine directly, so the client's lazy import and error translation stay in 
-charge. A hard dependency would also drag an ONNX runtime into every install.
+`elhio[local]` rather than the engine directly, so the client's lazy import and error translation stay in charge. A 
+hard dependency would drag an ONNX runtime into every install.
 
 **Tool docstrings are prompts.** They are what a model reads before deciding whether and how to call a tool. Write them 
 for that reader: say what the tool decides, what the arguments mean in its terms, and what it must not assume. The 

@@ -81,11 +81,11 @@ def create_server(settings: Optional[ElhioMCPSettings] = None) -> FastMCP:
 
     Returns:
         A `FastMCP` server with every tool, resource, and middleware attached, and the
-        background task extension registered when it is installed.
+        background task extension registered when `enable_tasks` is set.
     """
     settings = settings or get_settings()
 
-    # Only the HTTP transport asks for the token: a stdio server answers the one
+    # only the HTTP transport asks for the token: a stdio server answers the one
     # process that started it
     auth = None
     if settings.auth_token is not None:
@@ -119,7 +119,7 @@ def _register_tasks_extension(mcp: FastMCP, settings: ElhioMCPSettings) -> None:
     Notes:
         Each backend setting is passed only when it was set. The extension drops `None`
         overrides, so an unset one falls through to its own `FASTMCP_DOCKET_*` variable
-        and then to the FastMCP default, which keeps both spellings working.
+        and then to the FastMCP default.
     """
     from fastmcp_tasks import TasksExtension
 
@@ -143,8 +143,8 @@ def _configure_logging(settings: ElhioMCPSettings) -> None:
         stdout carries the MCP protocol on the stdio transport. A single stray print or
         log line there corrupts the stream and the client disconnects.
 
-        `httpx` reports every request at INFO, which is one line per status poll of a
-        running analysis. Those lines are kept for DEBUG only.
+        `httpx` logs every request at INFO, one line per status poll of a running
+        analysis, so it is held to WARNING unless the level is DEBUG.
     """
     level = getattr(logging, settings.log_level, logging.INFO)
     logging.basicConfig(

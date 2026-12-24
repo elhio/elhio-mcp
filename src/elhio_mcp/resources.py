@@ -37,7 +37,8 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
 
     Args:
         mcp: The server to register on.
-        settings: What `elhio://config` reports, which must be what the tools enforce.
+        settings: The settings `elhio://config` reports, the same ones the tools
+            enforce. Defaults to the process settings.
     """
     settings = settings or get_settings()
 

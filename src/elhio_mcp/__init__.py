@@ -1,10 +1,10 @@
 """
 An MCP server that lets AI agents check images and videos with Elhio.
 
-Elhio spots AI-generated, violent, and explicit media. The server wraps
-`elhio`, exposing its moderation lifecycle as MCP tools. The slow part, waiting for
-Elhio's API to finish an analysis, runs as a background task, so an agent is never
-blocked on a poll loop.
+Elhio spots AI-generated, violent, and explicit media. The server wraps `elhio`,
+exposing its moderation lifecycle as MCP tools. The slow part, waiting for Elhio's API
+to finish an analysis, runs as a background task, so an agent is never blocked on a poll
+loop.
 
 Quick start:
     ```python
@@ -28,9 +28,9 @@ if TYPE_CHECKING:
 
 __all__ = ["__version__", "create_server"]
 
-# FastMCP reads a `.env` from the working directory when it is imported, and that
-# directory is whatever project the MCP client's user has open. This runs before any
-# FastMCP import and holds it to the file the operator named, or to none at all
+# FastMCP reads a `.env` from the working directory on import, and that directory is
+# whatever project the MCP client's user has open. Set before any FastMCP import, this
+# limits it to the file the operator named, or to none
 os.environ.setdefault(
     "FASTMCP_ENV_FILE", os.environ.get("ELHIO_ENV_FILE") or os.devnull
 )

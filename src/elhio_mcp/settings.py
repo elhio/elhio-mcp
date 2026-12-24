@@ -43,9 +43,8 @@ class ElhioMCPSettings(BaseSettings):
             `http` for a networked deployment.
         host: Bind address for the HTTP transport.
         port: Bind port for the HTTP transport.
-        auth_token: A bearer token every HTTP request must carry. Unset means the HTTP
-            transport is open to anyone who can reach the port, which is only safe on
-            the loopback address. The stdio transport ignores it.
+        auth_token: Bearer token every HTTP request must carry. Unset leaves the HTTP
+            transport open to anyone who can reach the port, safe only on loopback.
         log_level: Level for the server's own logger. Logs go to stderr so they never
             corrupt the stdio protocol stream.
         media_roots: Directories media may be read from. Empty means "the working
@@ -55,8 +54,7 @@ class ElhioMCPSettings(BaseSettings):
             on the machine, so it is off by default.
         max_media_bytes: Largest file the server will accept, checked before the
             bytes are read.
-        default_poll_timeout: Seconds `analyze_media` waits for the API to finish
-            processing.
+        default_poll_timeout: Seconds `analyze_media` waits for API processing.
         max_poll_timeout: Ceiling a caller may request for that wait.
         max_requests_per_second: Global token-bucket rate for every MCP message.
         burst_capacity: How many requests may arrive at once before the global limit
@@ -112,7 +110,7 @@ class ElhioMCPSettings(BaseSettings):
     mask_error_details: bool = True
     enable_tasks: bool = True
 
-    # Left unset these stay None, and the tasks extension falls back to its own
+    # left unset these stay None, and the tasks extension falls back to its own
     # FASTMCP_DOCKET_* variables. Setting one here wins over the FASTMCP_ name
     docket_url: Optional[str] = None
     docket_name: Optional[str] = None
@@ -170,9 +168,8 @@ class ElhioMCPSettings(BaseSettings):
 
         Returns:
             The same roots as `resolved_media_roots`, made absolute without touching
-            the filesystem. `elhio_mcp.media` compares the text of a path against both
-            spellings, so `/tmp/photo.png` is recognized under a root written as `/tmp`
-            even where `/tmp` is a link.
+            the filesystem, so `/tmp/photo.png` matches a root written as `/tmp` even
+            where `/tmp` is a link.
         """
         roots = self.media_roots or [Path.cwd()]
         return tuple(Path(os.path.abspath(Path(root).expanduser())) for root in roots)
@@ -186,12 +183,10 @@ def env_file() -> Optional[str]:
         The value of `ELHIO_ENV_FILE`, or `None` when it is unset.
 
     Notes:
-        A `.env` in the working directory is deliberately not picked up. An MCP client
-        starts this server inside whatever project its user has open, so that directory
-        is content the operator may not have written. A file planted there could point
-        the server at another API host, which would then receive the API key, or lift
-        the media path check. Naming the file in the real environment is the operator
-        saying it is theirs.
+        A `.env` in the working directory is not read. An MCP client starts this server
+        inside whatever project its user has open, and a file planted there could point
+        the server at another API host, which would receive the API key, or lift the
+        media path check.
     """
     return os.environ.get(ENV_FILE_VAR) or None
 

@@ -63,8 +63,8 @@ def _refused(raw_path: str, roots: Sequence[Path]) -> MediaAccessError:
         roots: The directories media may be read from.
 
     Returns:
-        An error that names the path as it was written, never where it leads, so the
-        answer says nothing about what exists outside the roots.
+        An error naming the path as written, never where it leads, so it reveals
+        nothing about what exists outside the roots.
     """
     allowed = ", ".join(str(root) for root in roots)
     return MediaAccessError(
@@ -94,11 +94,10 @@ def resolve_media_path(
             the configured roots.
 
     Notes:
-        A path is judged twice. First by its text alone, before the filesystem is
-        touched: a path written outside every root gets the same refusal whether or
-        not anything exists there, and is never opened, which matters for a path on a
-        network share. Then again once symlinks are resolved, because a path written
-        inside a root can still lead out of it.
+        The path is checked by its text before the filesystem is touched, so one written
+        outside every root gets the same refusal whether or not it exists and is never
+        opened, not even on a network share. It is checked again once symlinks are
+        resolved, because a path inside a root can still lead out of it.
     """
     settings = settings or get_settings()
 
@@ -159,11 +158,10 @@ def _read(path: Path, limit: int) -> bytes:
             longer the file that was vetted.
 
     Notes:
-        Vetting a path and then opening it by name leaves a gap in which the file can
-        be swapped for a link to another one. So the file is opened once without
-        following a link, the open handle is compared with what the path names now,
-        and the content is read from that handle. The size comes from the handle too,
-        before anything is read, and the read itself stops just past the limit.
+        Opening a vetted path by name leaves a gap in which the file can be swapped for
+        a link. So it is opened once without following links, the handle is compared
+        with what the path names now, and size and content come from that handle, read
+        no further than one byte past the limit.
     """
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
     flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
@@ -239,8 +237,8 @@ def load_media(
         settings: Overrides the process settings. Mainly for tests.
 
     Returns:
-        The file's name and its content, ready to hand to the client. The content is
-        within `ELHIO_MCP_MAX_MEDIA_BYTES` and its header names a supported media type.
+        The file's name and its content, which is within `ELHIO_MCP_MAX_MEDIA_BYTES`
+        and has a header naming a supported media type.
 
     Raises:
         MediaAccessError: The path was refused, or the file is empty, too large,

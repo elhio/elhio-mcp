@@ -118,10 +118,9 @@ Once connected, you can ask your AI agent to moderate or analyze files on your s
 > use the image is your call.
 
 A score runs from 0 to 100, where higher means more strongly detected. It is not a probability. Each score comes with a 
-`label`, which is Elhio's verdict on that detection target, such as "Strong Signs of AI Generation" or "No Signs of 
-Violent Content". The server adds no verdict of its own and never approves or rejects media: what to do with a result is 
-left to you. Results from the API also carry signed links to the heatmap (`picture_url`), to every overlay Elhio made, 
-and to the stored media. These links expire.
+`label`, which is Elhio's verdict on that detection target. The server adds no verdict of its own and never approves or 
+rejects media: what to do with a result is left to you. Results from the API also carry expiring signed links to the 
+heatmap (`picture_url`), to every overlay Elhio made, and to the stored media.
 
 ## Available Tools & Resources
 
@@ -146,9 +145,9 @@ configured.
 
 ## Configuration
 
-Every setting is an environment variable, documented in [`.env.example`](.env.example). The server reads a `.env` file 
-only when `ELHIO_ENV_FILE` names it in the environment that starts the server. It ignores a `.env` it merely finds in 
-its working directory, because an MCP client starts it inside whatever project you have open. The core variables are:
+Every setting is an environment variable, documented in [`.env.example`](.env.example). A `.env` file is read only when 
+`ELHIO_ENV_FILE` names it, never just because it sits in the working directory, which under an MCP client is whatever 
+project you have open. The core variables are:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -164,8 +163,8 @@ its working directory, because an MCP client starts it inside whatever project y
 | `ELHIO_MCP_DOCKET_URL` | `memory://` | Task backend. Use Redis for multi-worker HTTP. |
 | `ELHIO_MCP_AUTH_TOKEN` | — | Bearer token every request to the HTTP transport must carry. |
 
-`ELHIO_MCP_DEFAULT_POLL_TIMEOUT` bounds the processing wait only: each request to the API has its own `ELHIO_TIMEOUT` 
-and `ELHIO_MAX_RETRIES`, so a call can run for several minutes when the network stops answering.
+`ELHIO_MCP_DEFAULT_POLL_TIMEOUT` bounds only the wait for processing. Each request to the API also has its own 
+`ELHIO_TIMEOUT` and `ELHIO_MAX_RETRIES`, so a call can run for several minutes when the network stops answering.
 
 ### Running over HTTP
 

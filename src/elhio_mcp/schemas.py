@@ -46,9 +46,9 @@ def _as_utc(value: datetime) -> datetime:
         value: A timestamp as the API returned it.
 
     Returns:
-        The same moment with an explicit UTC offset. The API reports UTC without
-        saying so, which is not valid RFC 3339, and a client that checks a result
-        against the `date-time` format of the output schema rejects it.
+        The same moment with an explicit UTC offset. The API sends UTC without one,
+        which is not valid RFC 3339 and fails a client that checks the output
+        schema's `date-time` format.
     """
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
@@ -66,19 +66,16 @@ class AnalysisResult(BaseModel):
         prediction_id: The prediction Elhio created, for follow-up calls. Always `null`
             for the on-device engine, which creates no prediction.
         max_score: The highest score across all targets, or 0 when there are none.
-        scores: One entry per detection target that ran. Each names its `target`, the
-            `score` from 0 to 100 where higher means more strongly detected, and in
-            `label` Elhio's verdict on that target, such as
-            `Strong Signs of AI Generation` or `No Signs of Violent Content`. The
-            on-device engine words its verdicts differently and also fills in
-            `detected` and `matches`; target ids differ between the engines.
+        scores: One entry per detection target that ran, with Elhio's verdict on it in
+            `label`, such as `Strong Signs of AI Generation` or
+            `No Signs of Violent Content`. The on-device engine words its verdicts
+            differently, uses other target ids, and also fills in `detected` and
+            `matches`.
         picture_url: A signed link to the result's picture, which is the heatmap of what
             Elhio noticed. It is `null` for the on-device engine, while the heatmap is
             still being drawn, and once the prediction's files are gone.
-        overlays: The overlays Elhio made with the prediction, heatmap first. Each has
-            a `status`, the `overlay` it draws, a signed `output_url` to its image, and
-            what it says beside the image in `info` or `info_url`. Empty for the
-            on-device engine.
+        overlays: The overlays Elhio made with the prediction, heatmap first. Empty for
+            the on-device engine.
         media_url: A signed link to the stored media. It is `null` for the on-device
             engine and for a prediction whose media is not kept.
         media_expires_at: When Elhio deletes the prediction's files, for one whose
@@ -124,8 +121,8 @@ class PredictionSummary(BaseModel):
         lab_id: The lab that processed it, or `null` for a space's prediction.
         lab_name: The name of that lab.
         payed_tokens: Tokens actually charged, once the API reported them.
-        scores: One entry per detection target, each with its `target`, `score` and
-            Elhio's verdict in `label`. Empty until processing completed.
+        scores: One entry per detection target, with Elhio's verdict on it in `label`.
+            Empty until processing completed.
         picture_url: A signed link to the result's picture, which is the heatmap of what
             Elhio noticed. It is `null` until the heatmap is drawn and once the
             prediction's files are gone.

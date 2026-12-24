@@ -164,7 +164,7 @@ async def test_get_prediction_returns_the_stored_scores(client):
 
 @respx.mock
 async def test_get_prediction_names_the_lab_of_a_labs_prediction(client):
-    """Verify a lab's prediction, which has no space, reports its lab instead."""
+    """Verify that a lab's prediction, which has no space, reports its lab."""
     lab_id = "77777777-7777-7777-7777-777777777777"
     respx.get(f"{PREDICTIONS_URL}/{PREDICTION_ID}").mock(
         return_value=httpx.Response(

@@ -81,7 +81,7 @@ async def test_the_billable_budget_stops_a_runaway_agent(api_env, tmp_path, png)
             with pytest.raises(Exception, match="budget is spent"):
                 await session.call_tool("analyze_media", {"path": str(png)})
 
-            # A cheap read-only tool is unaffected by the moderation budget.
+            # a cheap read-only tool is unaffected by the moderation budget
             result = await session.call_tool("list_spaces", {})
             assert result.structured_content["count"] == 1
 
