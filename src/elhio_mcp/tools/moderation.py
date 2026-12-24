@@ -21,12 +21,13 @@ Examples:
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from elhio import ElhioError, TokenEstimate
 from fastmcp import FastMCP
 from fastmcp.dependencies import Progress, Shared
 from fastmcp.utilities.tasks import TaskConfig
+from pydantic import Field
 
 from ..client import ElhioClientHandle, elhio_client
 from ..errors import to_tool_error
@@ -65,7 +66,9 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
         path: str,
         space_id: Optional[str] = None,
         engine: Optional[Literal["api", "local"]] = None,
-        timeout: Optional[float] = None,
+        timeout: Optional[
+            Annotated[float, Field(gt=_POLL_INTERVAL, allow_inf_nan=False)]
+        ] = None,
         handle: ElhioClientHandle = Shared(elhio_client),
         progress: Progress = Progress(),
     ) -> AnalysisResult:
@@ -76,10 +79,12 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
             path: Path to a media file on the machine running this server. Must sit
                 inside a directory this server is configured to read.
             space_id: Which space to analyze in. Defaults to the server's configured
-                space. Use list_spaces to see the options.
+                space, which the elhio://config resource names. Use list_spaces to see
+                the options.
             engine: `api` for the full model, `local` for the lighter on-device one.
                 Defaults to the server's configured engine.
-            timeout: Seconds to wait for processing. Defaults to the server setting.
+            timeout: Seconds to wait for processing, more than 2. Defaults to the
+                server setting.
 
         Returns:
             One score per detection target, each with the target it is for, a score

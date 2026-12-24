@@ -20,8 +20,8 @@ Examples:
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any, Dict, List, Optional
+from datetime import UTC, datetime
+from typing import Annotated, Any, Dict, List, Optional
 from uuid import UUID
 
 from elhio import (
@@ -33,13 +33,32 @@ from elhio import (
     PredictionScore,
     PredictionStatus,
 )
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 __all__ = [
     "PredictionSummary",
     "AnalysisResult",
     "ListPage",
 ]
+
+
+def _as_utc(value: datetime) -> datetime:
+    """
+    Mark a timestamp without an offset as UTC.
+
+    Args:
+        value: A timestamp as the API returned it.
+
+    Returns:
+        The same moment with an explicit UTC offset. The API reports UTC without
+        saying so, which is not valid RFC 3339, and a client that checks a result
+        against the `date-time` format of the output schema rejects it.
+    """
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+#: A timestamp that always serializes with its UTC offset.
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
 class AnalysisResult(BaseModel):
@@ -54,8 +73,9 @@ class AnalysisResult(BaseModel):
         scores: One entry per detection target that ran. Each names its `target`, the
             `score` from 0 to 100 where higher means more strongly detected, and in
             `label` Elhio's verdict on that target, such as
-            `AI-generated or manipulated` or `Authentic`. The on-device engine also
-            fills in `detected` and `matches`; target ids differ between the engines.
+            `Strong Signs of AI Generation` or `No Signs of Violent Content`. The
+            on-device engine words its verdicts differently and also fills in
+            `detected` and `matches`; target ids differ between the engines.
         picture_url: A signed link to the result's picture, which is the heatmap of what
             Elhio noticed. It is `null` for the on-device engine, while the heatmap is
             still being drawn, and once the prediction's files are gone.
@@ -76,7 +96,7 @@ class AnalysisResult(BaseModel):
     picture_url: Optional[str] = None
     overlays: List[PredictionOverlay] = Field(default_factory=list)
     media_url: Optional[str] = None
-    media_expires_at: Optional[datetime] = None
+    media_expires_at: Optional[UtcDatetime] = None
 
     @classmethod
     def from_detection(cls, detection: DetectionResult) -> AnalysisResult:
@@ -131,7 +151,7 @@ class PredictionSummary(BaseModel):
 
     id: UUID
     status: PredictionStatus
-    created_at: Optional[datetime] = None
+    created_at: Optional[UtcDatetime] = None
     media_type: Optional[MediaType] = None
     space_id: Optional[UUID] = None
     space_name: Optional[str] = None
@@ -142,7 +162,7 @@ class PredictionSummary(BaseModel):
     picture_url: Optional[str] = None
     overlays: List[PredictionOverlay] = Field(default_factory=list)
     media_url: Optional[str] = None
-    media_expires_at: Optional[datetime] = None
+    media_expires_at: Optional[UtcDatetime] = None
 
     @classmethod
     def from_detail(cls, detail: PredictionDetail) -> PredictionSummary:

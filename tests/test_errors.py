@@ -43,9 +43,9 @@ from elhio_mcp.errors import to_tool_error
         (ElhioConflictError("exists", status_code=409), "already"),
         (
             ElhioValidationError(
-                "bad", status_code=422, detail=[{"loc": ["body", "x"], "msg": "req"}]
+                "x: req", status_code=422, detail=[{"loc": ["body", "x"], "msg": "req"}]
             ),
-            "loc",
+            "x: req",
         ),
         (ElhioServerError("boom", status_code=503), "transient"),
         (ElhioRateLimitError("slow", status_code=429, retry_after=12), "12 seconds"),
@@ -91,7 +91,9 @@ async def test_an_api_error_reaches_the_agent_through_a_tool(client):
 
 
 @respx.mock
-async def test_a_timeout_names_the_prediction_to_come_back_to(client, png):
+async def test_a_timeout_names_the_prediction_to_come_back_to(client, settings, png):
+    # a caller may not ask for a wait shorter than one poll, so shorten the default
+    settings.default_poll_timeout = 0.01
     respx.post(PREDICTIONS_URL).mock(
         return_value=httpx.Response(200, json=create_response())
     )
@@ -114,6 +116,4 @@ async def test_a_timeout_names_the_prediction_to_come_back_to(client, png):
 
     async with client as session:
         with pytest.raises(Exception, match=str(PREDICTION_ID)):
-            await session.call_tool(
-                "analyze_media", {"path": str(png), "timeout": 0.01}
-            )
+            await session.call_tool("analyze_media", {"path": str(png)})

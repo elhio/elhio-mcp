@@ -6,8 +6,8 @@ Four concerns, ordered from outside in:
 1. Timing and logging, so a slow or failing call leaves a trace. Logs go to stderr,
    which matters because stdout carries the protocol on the stdio transport.
 2. Generic error handling, so nothing escapes as an unhandled exception. It exempts
-   `ToolError`, because those messages were written for the agent and must arrive as
-   they were phrased rather than as an internal failure.
+   `ToolError` and rejected arguments, because those messages were written for the
+   agent and must arrive as they were phrased rather than as an internal failure.
 3. Rate limiting, in two tiers. A global ceiling covers every message; a much tighter
    budget covers the tools that create billable predictions, because an agent in a retry
    loop can otherwise spend real money quickly.
@@ -28,7 +28,7 @@ import logging
 from typing import Any, List, Sequence
 
 from elhio import ElhioError
-from fastmcp.exceptions import ToolError
+from fastmcp.exceptions import ToolError, ValidationError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.middleware.error_handling import ErrorHandlingMiddleware
 from fastmcp.server.middleware.logging import LoggingMiddleware
@@ -71,13 +71,17 @@ class ElhioErrorHandlingMiddleware(ErrorHandlingMiddleware):
         whereas a path outside the allowed roots is an ordinary tool result that
         happens to have failed, and MCP carries that as content with `isError` set.
         Passing `ToolError` through lets FastMCP report it that way.
+
+        The same holds for `ValidationError`, which FastMCP raises when a call's
+        arguments do not fit the tool's schema. That is the agent's most common
+        mistake, and the one it can most easily correct when told what was wrong.
     """
 
     def _transform_error(
         self, error: Exception, context: MiddlewareContext
     ) -> Exception:
         """
-        Convert an exception to its MCP form, exempting `ToolError`.
+        Convert an exception to its MCP form, exempting the agent's own mistakes.
 
         Args:
             error: The exception raised further in.
@@ -85,9 +89,10 @@ class ElhioErrorHandlingMiddleware(ErrorHandlingMiddleware):
 
         Returns:
             The error unchanged when it is a `ToolError` this server raised
-            deliberately, otherwise whatever the stock transformation makes of it.
+            deliberately or a `ValidationError` for arguments the tool rejected,
+            otherwise whatever the stock transformation makes of it.
         """
-        if isinstance(error, ToolError):
+        if isinstance(error, (ToolError, ValidationError)):
             return error
         return super()._transform_error(error, context)
 
@@ -178,7 +183,7 @@ class PredictionRateLimitMiddleware(Middleware):
         if name in self.tools and not await self._limiter.consume():
             wait = max(1, round(60.0 / max(self.requests_per_minute, 1e-6)))
             raise ToolError(
-                f"This server allows {self.requests_per_minute:.0f} {name} calls per "
+                f"This server allows {self.requests_per_minute:g} {name} calls per "
                 f"minute and that budget is spent. Wait about {wait} seconds before "
                 "trying again."
             )

@@ -45,9 +45,9 @@ those are.
 
 It returns one score per detection target. Each names its target, gives a score from 0
 to 100 where higher means more strongly detected, and carries a label with Elhio's
-verdict on that target, such as "AI-generated or manipulated" or "Authentic". Report
-the score and the label together as what Elhio found. What to do with the media is for
-a person to decide: these tools do not approve or reject anything.
+verdict on that target, such as "Strong Signs of AI Generation" or "No Signs of Violent
+Content". Report the score and the label together as what Elhio found. What to do with
+the media is for a person to decide: these tools do not approve or reject anything.
 
 A result from the API also carries signed links: picture_url is the heatmap of what
 Elhio noticed, overlays lists every overlay Elhio made, and media_url is the stored
@@ -87,7 +87,7 @@ def create_server(settings: Optional[ElhioMCPSettings] = None) -> FastMCP:
     if settings.enable_tasks:
         _register_tasks_extension(mcp, settings)
     register_all(mcp, settings)
-    resources.register(mcp)
+    resources.register(mcp, settings)
     return mcp
 
 

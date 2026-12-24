@@ -16,11 +16,12 @@ Examples:
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
 from elhio import ElhioError
 from fastmcp import FastMCP
 from fastmcp.dependencies import Shared
+from pydantic import Field
 
 from ..client import ElhioClientHandle, elhio_client
 from ..errors import to_tool_error
@@ -40,7 +41,7 @@ def register(mcp: FastMCP) -> None:
 
     @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": True})
     async def get_prediction(
-        prediction_id: str,
+        prediction_id: Annotated[str, Field(min_length=1)],
         handle: ElhioClientHandle = Shared(elhio_client),
     ) -> PredictionSummary:
         """
@@ -80,7 +81,8 @@ def register(mcp: FastMCP) -> None:
             statuses: Restrict to certain statuses. Valid values are
                 `pending_upload`, `processing`, `completed`, `failed`, `canceled`.
             start_date: Only predictions created on or after this ISO 8601 date.
-            end_date: Only predictions created on or before this ISO 8601 date.
+            end_date: Only predictions created before this ISO 8601 date. A bare date
+                means the start of that day, so give the day after to include it.
             limit: Page size, from 1 to 100.
             skip: How many records to skip, for paging.
 

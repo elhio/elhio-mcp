@@ -31,7 +31,7 @@ import logging
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, Optional
 
-from elhio import AsyncElhioClient, ElhioError, Engine
+from elhio import AsyncElhioClient, ElhioError, Engine, EnvSource
 
 from .errors import configuration_error
 
@@ -94,8 +94,13 @@ class ElhioClientHandle:
         A redacted view of the resolved configuration, safe to hand to an agent.
 
         Returns:
-            The engine, base URL, and readiness of the server. The API key is reported
-            only as a boolean, never echoed.
+            The engine, base URL, default space, and readiness of the server. The API
+            key is reported only as a boolean, never echoed.
+
+        Notes:
+            The space and the key are resolved the way the client resolved them, from
+            the environment and then the env file. A client for the on-device engine
+            is built without a key, so its existence does not show that one is set.
         """
         if self.client is None:
             return {
@@ -103,11 +108,13 @@ class ElhioClientHandle:
                 "error": str(self.error) if self.error else "unknown",
                 "api_key_present": False,
             }
+        env = EnvSource()
         return {
             "ready": True,
             "engine": self.client.engine.value,
             "base_url": self.client.base_url,
-            "api_key_present": True,
+            "space_id": env.get_optional("ELHIO_SPACE_ID"),
+            "api_key_present": bool(env.get_optional("ELHIO_API_KEY")),
             "local_engine_available": _local_engine_available(),
         }
 

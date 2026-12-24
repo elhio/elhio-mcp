@@ -17,11 +17,12 @@ Examples:
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Annotated, Any, Dict, Optional
 
 from elhio import ElhioError
 from fastmcp import FastMCP
 from fastmcp.dependencies import Shared
+from pydantic import Field
 
 from ..client import ElhioClientHandle, elhio_client
 from ..errors import to_tool_error
@@ -78,7 +79,7 @@ def register(mcp: FastMCP) -> None:
 
     @mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": True})
     async def get_space(
-        space_id: str,
+        space_id: Annotated[str, Field(min_length=1)],
         handle: ElhioClientHandle = Shared(elhio_client),
     ) -> Dict[str, Any]:
         """

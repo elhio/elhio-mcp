@@ -151,8 +151,9 @@ def to_tool_error(exc: ElhioError) -> ToolError:
 
     if isinstance(exc, ElhioAuthError):
         return ToolError(
-            "The Elhio API rejected the credentials. Set a valid ELHIO_API_KEY in the "
-            f"environment of this MCP server and restart it{_request_suffix(exc)}."
+            f"The Elhio API rejected the credentials: {exc}. Set a valid ELHIO_API_KEY "
+            "in the environment of this MCP server and restart it"
+            f"{_request_suffix(exc)}."
         )
     if isinstance(exc, ElhioPaymentRequiredError):
         return ToolError(
@@ -179,8 +180,7 @@ def to_tool_error(exc: ElhioError) -> ToolError:
             "most likely already done."
         )
     if isinstance(exc, ElhioValidationError):
-        fields = "; ".join(str(item) for item in exc.errors) or str(exc)
-        return ToolError(f"The Elhio API rejected the request: {fields}.")
+        return ToolError(f"The Elhio API rejected the request: {exc}.")
     if isinstance(exc, ElhioServerError):
         return ToolError(
             f"The Elhio API is having trouble: {exc}. This is transient, retrying in a "

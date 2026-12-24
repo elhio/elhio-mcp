@@ -25,7 +25,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from elhio import MediaInfo, UnsupportedMediaTypeError, probe_media
+from elhio import ElhioError, MediaInfo, UnsupportedMediaTypeError, probe_media
 
 from .errors import MediaAccessError
 from .settings import ElhioMCPSettings, get_settings
@@ -148,7 +148,8 @@ def describe_media(path: Path) -> MediaInfo:
         The `MediaInfo` the client's header probe produced.
 
     Raises:
-        MediaAccessError: The file is not a media type the Elhio API accepts. Failing
+        MediaAccessError: The file is not a media type the Elhio API accepts, its
+            header cannot be parsed, or the server process may not read it. Failing
             here saves an upload that the API would reject anyway.
     """
     try:
@@ -156,4 +157,13 @@ def describe_media(path: Path) -> MediaInfo:
     except UnsupportedMediaTypeError as exc:
         raise MediaAccessError(
             f"{path.name} is not a supported media type: {exc}."
+        ) from exc
+    except ElhioError as exc:
+        raise MediaAccessError(
+            f"{path.name} could not be read as media. Its header is malformed or cut "
+            "short, so the file is most likely corrupt."
+        ) from exc
+    except OSError as exc:
+        raise MediaAccessError(
+            f"{path.name} cannot be read by this server: {exc.strerror}."
         ) from exc

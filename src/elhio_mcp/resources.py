@@ -17,7 +17,7 @@ Examples:
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from elhio import ElhioError
 from fastmcp import FastMCP
@@ -25,19 +25,21 @@ from fastmcp.dependencies import Shared
 
 from .client import ElhioClientHandle, elhio_client
 from .errors import to_tool_error
-from .settings import get_settings
+from .settings import ElhioMCPSettings, get_settings
 from .utils import to_dict
 
 __all__ = ["register"]
 
 
-def register(mcp: FastMCP) -> None:
+def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
     """
     Attach the resources to a server.
 
     Args:
         mcp: The server to register on.
+        settings: What `elhio://config` reports, which must be what the tools enforce.
     """
+    settings = settings or get_settings()
 
     @mcp.resource("elhio://config", mime_type="application/json")
     async def config(
@@ -47,11 +49,11 @@ def register(mcp: FastMCP) -> None:
         What this server resolved at startup, with secrets redacted.
 
         Returns:
-            Whether an Elhio client could be built, which engine and base URL it uses,
-            whether the on-device engine is installed, and the media directories the
-            server will read from. The API key is reported only as a boolean.
+            Whether an Elhio client could be built, which engine, base URL and
+            default space it uses, whether the on-device engine is installed, and the
+            media directories the server will read from. The API key is reported only
+            as a boolean.
         """
-        settings = get_settings()
         return {
             "elhio_client": handle.describe(),
             "media_roots": [str(root) for root in settings.resolved_media_roots()],

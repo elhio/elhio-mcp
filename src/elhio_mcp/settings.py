@@ -24,6 +24,7 @@ import os
 from pathlib import Path
 from typing import Annotated, List, Literal, Optional, Tuple
 
+from elhio import ENV_FILE_VAR
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -80,6 +81,7 @@ class ElhioMCPSettings(BaseSettings):
         env_prefix="ELHIO_MCP_",
         env_file=".env",
         env_file_encoding="utf-8",
+        env_ignore_empty=True,
         extra="ignore",
     )
 
@@ -100,7 +102,7 @@ class ElhioMCPSettings(BaseSettings):
 
     max_requests_per_second: float = 10.0
     burst_capacity: int = 20
-    prediction_requests_per_minute: float = 30.0
+    prediction_requests_per_minute: float = Field(default=30.0, gt=0)
 
     include_payloads_in_logs: bool = False
     max_payload_log_length: int = 1000
@@ -130,7 +132,7 @@ class ElhioMCPSettings(BaseSettings):
             value unchanged for pydantic to handle.
         """
         if isinstance(value, str):
-            return [part for part in value.split(os.pathsep) if part.strip()]
+            return [part.strip() for part in value.split(os.pathsep) if part.strip()]
         return value
 
     @field_validator("log_level")
@@ -177,7 +179,11 @@ def get_settings() -> ElhioMCPSettings:
     """
     global _settings
     if _settings is None:
-        _settings = ElhioMCPSettings()
+        # the client reads ELHIO_ENV_FILE in place of `.env`, so this must as well, or
+        # the two halves of one configuration come from different files
+        _settings = ElhioMCPSettings(
+            _env_file=os.environ.get(ENV_FILE_VAR) or ".env"  # type: ignore[call-arg]
+        )
     return _settings
 
 

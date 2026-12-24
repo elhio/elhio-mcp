@@ -112,14 +112,15 @@ Once connected, you can ask your AI agent to moderate or analyze files on your s
 > *(Calls `analyze_media`)*
 > 
 > Elhio checked the image. It scores 87/100 on the `AI-Generated` detection target, and Elhio's verdict is 
-> "AI-generated or manipulated". Here is the heatmap of what Elhio noticed: *(link)*. The scores for `Violent` and 
-> `Explicit` are low, both with the verdict "Safe". Whether to use the image is your call.
+> "Strong Signs of AI Generation". Here is the heatmap of what Elhio noticed: *(link)*. The scores for `Violent` and 
+> `Explicit` are low, with the verdicts "No Signs of Violent Content" and "No Signs of Explicit Content". Whether to 
+> use the image is your call.
 
 A score runs from 0 to 100, where higher means more strongly detected. It is not a probability. Each score comes with a 
-`label`, which is Elhio's verdict on that detection target, such as "AI-generated or manipulated" or "Authentic". The 
-server adds no verdict of its own and never approves or rejects media: what to do with a result is left to you. Results 
-from the API also carry signed links to the heatmap (`picture_url`), to every overlay Elhio made, and to the stored 
-media. These links expire.
+`label`, which is Elhio's verdict on that detection target, such as "Strong Signs of AI Generation" or "No Signs of 
+Violent Content". The server adds no verdict of its own and never approves or rejects media: what to do with a result is 
+left to you. Results from the API also carry signed links to the heatmap (`picture_url`), to every overlay Elhio made, 
+and to the stored media. These links expire.
 
 ## Available Tools & Resources
 

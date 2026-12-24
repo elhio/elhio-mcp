@@ -7,7 +7,8 @@ an API key, so a moderator can look at the media themselves.
 
 Both act on a specific `(prediction_id, target_id)` pair, because a single prediction
 carries one result per detection target and the two operations are only meaningful about
-one of them at a time. The ids come from `analyze_media` or `get_prediction`.
+one of them at a time. The prediction id comes from `analyze_media` or
+`get_prediction`, and the target id from `target.id` of an entry in their `scores`.
 
 Examples:
     ```python
@@ -56,8 +57,8 @@ def register(mcp: FastMCP) -> None:
 
         Args:
             prediction_id: The prediction the result belongs to.
-            target_id: Which detection target's result is being judged. Take it from the
-                `target_id` of a finding.
+            target_id: Which detection target's result is being judged. Take it from
+                `target.id` of the entry in `scores` being judged.
             is_positive: True when the result was correct, False when it was wrong.
             description: Up to 255 characters explaining the judgment. Say what the
                 media actually shows, not what the score should have been.
@@ -68,6 +69,9 @@ def register(mcp: FastMCP) -> None:
         Notes:
             Only one reaction may exist per prediction and target. Submitting a second
             one reports a conflict rather than replacing the first.
+
+            Elhio keeps the media of a prediction it receives feedback on, even in a
+            space that otherwise deletes media after processing.
         """
         client = handle.require()
         try:
@@ -93,7 +97,8 @@ def register(mcp: FastMCP) -> None:
 
         Args:
             prediction_id: The prediction to share.
-            target_id: Which detection target's result to show.
+            target_id: Which detection target's result to show. Take it from
+                `target.id` of an entry in `scores`.
             expires_in: Days until the link stops working, from 1 to 7. Defaults to
                 Elhio's own default.
 
@@ -103,6 +108,10 @@ def register(mcp: FastMCP) -> None:
         Note:
             The link shows the analyzed media to whoever holds it. Do not post one
             somewhere public without checking that is intended.
+
+            Only one link may exist per prediction, whichever target it shows, and it
+            cannot be revoked before it expires. Keep the URL: asking again reports a
+            conflict rather than returning the link.
         """
         client = handle.require()
         try:
