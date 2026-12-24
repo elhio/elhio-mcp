@@ -80,7 +80,8 @@ Add the following to your MCP client configuration file (e.g., `claude_desktop_c
 ```
 
 *Note: Set `ELHIO_MCP_MEDIA_ROOTS` to the directories the agent may read media from. Without it, the server only accepts 
-files under its own working directory, which is rarely where your images are.*
+files under its own working directory, which is rarely where your images are, and it refuses every path when that 
+directory is the filesystem root, as it is under some desktop clients.*
 
 ### Using the On-Device Engine
 
@@ -145,7 +146,9 @@ configured.
 
 ## Configuration
 
-Every setting is an environment variable, documented in [`.env.example`](.env.example). The core variables are:
+Every setting is an environment variable, documented in [`.env.example`](.env.example). The server reads a `.env` file 
+only when `ELHIO_ENV_FILE` names it in the environment that starts the server. It ignores a `.env` it merely finds in 
+its working directory, because an MCP client starts it inside whatever project you have open. The core variables are:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -157,16 +160,24 @@ Every setting is an environment variable, documented in [`.env.example`](.env.ex
 | `ELHIO_MCP_PREDICTION_REQUESTS_PER_MINUTE` | `30` | Budget for the billable tools. |
 | `ELHIO_MCP_ENABLE_TASKS` | `true` | Run `analyze_media` as a background task. |
 | `ELHIO_MCP_DOCKET_URL` | `memory://` | Task backend. Use Redis for multi-worker HTTP. |
+| `ELHIO_MCP_AUTH_TOKEN` | — | Bearer token every request to the HTTP transport must carry. |
 
 ### Running over HTTP
 
 ```bash
-elhio-mcp --transport http --host 0.0.0.0 --port 9000
+ELHIO_MCP_AUTH_TOKEN=a-long-random-value elhio-mcp --transport http --port 9000
 ```
+
+Over HTTP every caller acts with your API key: it can spend tokens and read any media under the configured directories. 
+The server binds to `127.0.0.1` unless you pass `--host`. Before binding to another address, set `ELHIO_MCP_AUTH_TOKEN` 
+so that every request must carry it as a bearer token, and put TLS in front of the server at a proxy, because the token 
+and the media otherwise travel in clear.
 
 The default `memory://` task backend keeps task state inside one process. Behind more than one worker, point 
 `ELHIO_MCP_DOCKET_URL` at Redis, or a task started on one worker will be invisible to the next request. 
-`ELHIO_MCP_DOCKET_NAME` and `ELHIO_MCP_DOCKET_CONCURRENCY` set the queue name and the per-worker concurrency.
+`ELHIO_MCP_DOCKET_NAME` and `ELHIO_MCP_DOCKET_CONCURRENCY` set the queue name and the per-worker concurrency. Treat 
+that Redis as part of the server and use a private instance with authentication over `rediss://`: whoever can write to 
+it can run code in every server reading the queue, and task arguments and results are stored there in clear.
 
 *Note: FastMCP reads the same three as `FASTMCP_DOCKET_URL`, `FASTMCP_DOCKET_NAME`, etc. Both spellings work and
 the `ELHIO_MCP_` one wins.*

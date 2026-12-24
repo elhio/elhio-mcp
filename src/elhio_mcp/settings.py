@@ -24,11 +24,11 @@ import os
 from pathlib import Path
 from typing import Annotated, List, Literal, Optional, Tuple
 
-from elhio import DEFAULT_ENV_FILE, ENV_FILE_VAR
-from pydantic import Field, field_validator
+from elhio import ENV_FILE_VAR
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-__all__ = ["ElhioMCPSettings", "get_settings", "reset_settings"]
+__all__ = ["ElhioMCPSettings", "env_file", "get_settings", "reset_settings"]
 
 #: Type alias for the supported server listening protocols.
 Transport = Literal["stdio", "http"]
@@ -43,6 +43,9 @@ class ElhioMCPSettings(BaseSettings):
             `http` for a networked deployment.
         host: Bind address for the HTTP transport.
         port: Bind port for the HTTP transport.
+        auth_token: A bearer token every HTTP request must carry. Unset means the HTTP
+            transport is open to anyone who can reach the port, which is only safe on
+            the loopback address. The stdio transport ignores it.
         log_level: Level for the server's own logger. Logs go to stderr so they never
             corrupt the stdio protocol stream.
         media_roots: Directories media may be read from. Empty means "the working
@@ -79,7 +82,6 @@ class ElhioMCPSettings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="ELHIO_MCP_",
-        env_file=DEFAULT_ENV_FILE,
         env_file_encoding="utf-8",
         env_ignore_empty=True,
         extra="ignore",
@@ -88,6 +90,7 @@ class ElhioMCPSettings(BaseSettings):
     transport: Transport = "stdio"
     host: str = "127.0.0.1"
     port: int = 8000
+    auth_token: Optional[SecretStr] = None
     log_level: str = "INFO"
 
     # NoDecode keeps pydantic-settings from trying to read the environment value as
@@ -161,6 +164,37 @@ class ElhioMCPSettings(BaseSettings):
         roots = self.media_roots or [Path.cwd()]
         return tuple(Path(root).expanduser().resolve() for root in roots)
 
+    def absolute_media_roots(self) -> Tuple[Path, ...]:
+        """
+        The directories media may be read from, absolute but with links left as written.
+
+        Returns:
+            The same roots as `resolved_media_roots`, made absolute without touching
+            the filesystem. `elhio_mcp.media` compares the text of a path against both
+            spellings, so `/tmp/photo.png` is recognized under a root written as `/tmp`
+            even where `/tmp` is a link.
+        """
+        roots = self.media_roots or [Path.cwd()]
+        return tuple(Path(os.path.abspath(Path(root).expanduser())) for root in roots)
+
+
+def env_file() -> Optional[str]:
+    """
+    The env file this server reads, when the operator named one.
+
+    Returns:
+        The value of `ELHIO_ENV_FILE`, or `None` when it is unset.
+
+    Notes:
+        A `.env` in the working directory is deliberately not picked up. An MCP client
+        starts this server inside whatever project its user has open, so that directory
+        is content the operator may not have written. A file planted there could point
+        the server at another API host, which would then receive the API key, or lift
+        the media path check. Naming the file in the real environment is the operator
+        saying it is theirs.
+    """
+    return os.environ.get(ENV_FILE_VAR) or None
+
 
 #: The cached settings instance for the life of the process.
 _settings: Optional[ElhioMCPSettings] = None
@@ -179,11 +213,7 @@ def get_settings() -> ElhioMCPSettings:
     """
     global _settings
     if _settings is None:
-        # The client reads ELHIO_ENV_FILE in place of `.env`, so this must as well, or
-        # the two halves of one configuration come from different files
-        _settings = ElhioMCPSettings(
-            _env_file=os.environ.get(ENV_FILE_VAR) or DEFAULT_ENV_FILE  # type: ignore[call-arg]
-        )
+        _settings = ElhioMCPSettings(_env_file=env_file())  # type: ignore[call-arg]
     return _settings
 
 

@@ -20,6 +20,7 @@ Examples:
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from typing import Annotated, Literal, Optional
 
@@ -31,7 +32,7 @@ from pydantic import Field
 
 from ..client import ElhioClientHandle, elhio_client
 from ..errors import to_tool_error
-from ..media import describe_media, resolve_media_path
+from ..media import load_media
 from ..schemas import AnalysisResult
 from ..settings import ElhioMCPSettings, get_settings
 
@@ -106,8 +107,7 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
 
         await progress.set_total(2)
         await progress.set_message("checking media")
-        resolved = resolve_media_path(path, settings=settings)
-        describe_media(resolved)
+        name, data = await asyncio.to_thread(load_media, path, settings=settings)
         await progress.increment()
 
         wait_for = min(
@@ -118,7 +118,8 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
         await progress.set_message("analyzing")
         try:
             detection = await client.analyze(
-                str(resolved),
+                data,
+                filename=name,
                 space_id=space_id,
                 engine=engine,
                 poll_interval=_POLL_INTERVAL,
@@ -155,12 +156,11 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
             real amount once processing finishes.
         """
         client = handle.require()
-        resolved = resolve_media_path(path, settings=settings)
-        describe_media(resolved)
+        name, data = await asyncio.to_thread(load_media, path, settings=settings)
 
         try:
             return await client.estimate_tokens(
-                str(resolved), space_id=space_id, multiplier=multiplier
+                data, filename=name, space_id=space_id, multiplier=multiplier
             )
         except ElhioError as exc:
             raise to_tool_error(exc) from exc

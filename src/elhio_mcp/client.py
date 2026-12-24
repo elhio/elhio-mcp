@@ -36,6 +36,7 @@ from typing import Any, AsyncIterator, Dict, Optional
 from elhio import AsyncElhioClient, ElhioError, Engine, EnvSource
 
 from .errors import configuration_error
+from .settings import env_file
 
 __all__ = ["ElhioClientHandle", "elhio_client"]
 
@@ -91,8 +92,9 @@ class ElhioClientHandle:
 
         Notes:
             The space and the key are resolved the way the client resolved them, from
-            the environment and then the env file. A client for the on-device engine
-            is built without a key, so its existence does not show that one is set.
+            the environment and then the env file named by `ELHIO_ENV_FILE`. A client
+            for the on-device engine is built without a key, so its existence does not
+            show that one is set.
         """
         if self.client is None:
             return {
@@ -100,7 +102,7 @@ class ElhioClientHandle:
                 "error": str(self.error) if self.error else "unknown",
                 "api_key_present": False,
             }
-        env = EnvSource()
+        env = EnvSource(env_file())
         return {
             "ready": True,
             "engine": self.client.engine.value,
@@ -143,7 +145,7 @@ async def elhio_client() -> AsyncIterator[ElhioClientHandle]:
         and so holds a second client.
     """
     try:
-        client = AsyncElhioClient()
+        client = AsyncElhioClient(env_file=env_file())
     except ElhioError as exc:
         logger.warning("Elhio client unavailable: %s", exc)
         yield ElhioClientHandle(error=exc)

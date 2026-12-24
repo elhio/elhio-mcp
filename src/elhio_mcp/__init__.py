@@ -17,6 +17,7 @@ Quick start:
 
 from __future__ import annotations
 
+import os
 from importlib.metadata import PackageNotFoundError, version
 from typing import TYPE_CHECKING, Optional
 
@@ -26,6 +27,13 @@ if TYPE_CHECKING:
     from .settings import ElhioMCPSettings
 
 __all__ = ["__version__", "create_server"]
+
+# FastMCP reads a `.env` from the working directory when it is imported, and that
+# directory is whatever project the MCP client's user has open. This runs before any
+# FastMCP import and holds it to the file the operator named, or to none at all
+os.environ.setdefault(
+    "FASTMCP_ENV_FILE", os.environ.get("ELHIO_ENV_FILE") or os.devnull
+)
 
 try:
     __version__ = version("elhio-mcp")

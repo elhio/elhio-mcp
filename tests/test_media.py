@@ -12,7 +12,7 @@ import pytest
 
 from conftest import png_bytes
 from elhio_mcp.errors import MediaAccessError
-from elhio_mcp.media import describe_media, resolve_media_path
+from elhio_mcp.media import describe_media, load_media, resolve_media_path
 from elhio_mcp.settings import ElhioMCPSettings
 
 
@@ -86,7 +86,7 @@ def test_rejects_an_empty_file(settings, tmp_path):
     empty.touch()
 
     with pytest.raises(MediaAccessError, match="empty"):
-        resolve_media_path(str(empty), settings=settings)
+        load_media(str(empty), settings=settings)
 
 
 def test_rejects_a_file_over_the_size_limit(tmp_path):
@@ -96,12 +96,12 @@ def test_rejects_a_file_over_the_size_limit(tmp_path):
     settings = ElhioMCPSettings(media_roots=[tmp_path], max_media_bytes=10)
 
     with pytest.raises(MediaAccessError, match="over this server's limit"):
-        resolve_media_path(str(big), settings=settings)
+        load_media(str(big), settings=settings)
 
 
-def test_describe_media_reads_the_header(settings, png):
+def test_describe_media_reads_the_header(png):
     """Verify that `describe_media` correctly probes the MIME type and dimensions."""
-    info = describe_media(resolve_media_path(str(png), settings=settings))
+    info = describe_media(png.read_bytes(), png.name)
 
     assert info.media_type == "image/png"
     assert info.width == 1
@@ -114,7 +114,7 @@ def test_describe_media_rejects_an_unsupported_type(settings, tmp_path):
     text.write_text("not media")
 
     with pytest.raises(MediaAccessError, match="not a supported media type"):
-        describe_media(resolve_media_path(str(text), settings=settings))
+        load_media(str(text), settings=settings)
 
 
 async def test_the_tool_reports_a_rejected_path(client, tmp_path_factory):

@@ -126,7 +126,7 @@ jobs:
           # The backend reads the folder named after this repository, and serves a file
           # only if it is named after the version it documents.
           document=docs/docs.json
-          version="$(uv run --no-sync python -c "import json, sys; print(json.load(open(sys.argv[1]))['version'])" "$document")"
+          version="$(jq -er .version "$document")"
           folder=elhio-mcp
           key="docs/${folder}/${version}.json"
 

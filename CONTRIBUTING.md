@@ -146,15 +146,24 @@ uv run elhio-mcp --transport http --port 9000
 ELHIO_ENGINE=local uv run elhio-mcp
 ```
 
-Credentials resolve the same way everywhere: explicit arguments, then `ELHIO_*` environment variables, then a `.env` 
-file. Run `cp .env.example .env` and fill in your details instead of exporting variables if you prefer. The `.env` file 
-is git-ignored and must stay that way. Please never put a real key in `.env.example`.
+Credentials resolve the same way everywhere: explicit arguments, then `ELHIO_*` environment variables, then the env 
+file named by `ELHIO_ENV_FILE`. To use a file instead of exporting variables, run `cp .env.example .env`, fill in your 
+details and start the server with `ELHIO_ENV_FILE=.env`. The `.env` file is git-ignored and must stay that way. Please 
+never put a real key in `.env.example`.
 
 ## What to Watch Out For
 
-**The media path check is a security boundary.** `resolve_media_path` resolves symlinks *before* checking containment. 
-Reversing that order would let a link inside an allowed directory read any file the server process can read. 
-`tests/test_media.py` covers traversal, symlinks, directories and size; please extend it rather than working around it.
+**The media path check is a security boundary.** `resolve_media_path` first refuses a path by its text alone, so a path 
+outside the allowed directories gets one answer whatever exists there and is never opened. It then resolves symlinks 
+*before* checking containment. Reversing that order would let a link inside an allowed directory read any file the 
+server process can read. `load_media` reads the vetted file through a single handle and gives the client bytes, never 
+the path, so the file that was checked is the file that is sent. `tests/test_media.py` covers traversal, symlinks, 
+directories and size; please extend it rather than working around it.
+
+**A `.env` is read only when `ELHIO_ENV_FILE` names it.** An MCP client starts this server inside whatever project its 
+user has open, so the working directory is not the operator's, and a file planted there could redirect the API key or 
+lift the path check. `settings.env_file()` is the one place that decides. The client, the settings and FastMCP (through 
+`FASTMCP_ENV_FILE`, set in `__init__.py`) all follow it; please do not add a second way to find a file.
 
 **Never make `elhio-local` a hard dependency.** It must stay an extra, and the `local` extra must point at 
 `elhio[local]` rather than the engine directly, so the client's lazy import and error translation stay in 
