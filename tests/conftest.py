@@ -356,13 +356,21 @@ def isolate_env(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_sleep(monkeypatch):
-    """Keep polling tests from actually waiting."""
+def waits(monkeypatch) -> List[float]:
+    """
+    The waits before each status check, recorded instead of slept, so that polling
+    tests never actually wait.
 
-    async def _async_sleep(_):
-        return None
+    Returns:
+        The seconds of every wait the client's polling asked for, in order.
+    """
+    asked: List[float] = []
 
-    monkeypatch.setattr("elhio.predictions.asyncio.sleep", _async_sleep)
+    async def _record(seconds):
+        asked.append(seconds)
+
+    monkeypatch.setattr("elhio.predictions.asyncio.sleep", _record)
+    return asked
 
 
 @pytest.fixture

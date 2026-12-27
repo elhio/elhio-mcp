@@ -37,13 +37,13 @@ classifiers = [
 ]
 dependencies = [
     "fastmcp[tasks]>=4.1.2,<5",
-    "elhio>=0.1.1,<0.2",
+    "elhio>=0.1.2,<0.2",
     "pydantic>=2.0",
     "pydantic-settings>=2.7",
 ]
 
 [project.optional-dependencies]
-local = ["elhio[local]>=0.1.1,<0.2"]
+local = ["elhio[local]>=0.1.2,<0.2"]
 
 [project.scripts]
 elhio-mcp = "elhio_mcp.server:main"

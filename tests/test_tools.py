@@ -30,6 +30,7 @@ from conftest import (
     share_response,
     space_detail_response,
     space_response,
+    status_response,
     target_response,
 )
 
@@ -52,6 +53,50 @@ async def test_analyze_media_runs_the_whole_lifecycle(client, png):
     assert data["scores"][0]["target"]["id"] == str(TARGET_ID)
     assert data["scores"][0]["target"]["name"] == "Deepfake"
     assert data["scores"][0]["score"] == 87
+
+
+@respx.mock
+async def test_the_pace_of_polling_is_the_clients(client, png, waits):
+    """
+    Verify that analyze_media passes no interval of its own, so the client's schedule
+    of a second, then half as long again each time up to five seconds, paces the status
+    checks.
+    """
+    routes = mock_lifecycle()
+    routes["status"].side_effect = [
+        httpx.Response(200, json=status_response("processing")),
+        httpx.Response(200, json=status_response("processing")),
+        httpx.Response(200, json=status_response("completed")),
+    ]
+
+    async with client as session:
+        await session.call_tool("analyze_media", {"path": str(png)})
+
+    assert waits == [1.0, 1.5, 2.25]
+
+
+@respx.mock
+async def test_a_rate_limited_status_check_is_waited_out(client, png, waits):
+    """
+    Verify that a status check the API's rate limit refuses does not fail the analysis:
+    the wait it names is taken and the check made again.
+    """
+    routes = mock_lifecycle()
+    refused = httpx.Response(
+        429, headers={"Retry-After": "3"}, json={"detail": "Rate limit exceeded."}
+    )
+    routes["status"].side_effect = [
+        refused,
+        refused,
+        httpx.Response(200, json=status_response("completed")),
+    ]
+
+    async with client as session:
+        result = await session.call_tool("analyze_media", {"path": str(png)})
+
+    assert result.structured_content["prediction_id"] == str(PREDICTION_ID)
+    assert routes["status"].call_count == 3
+    assert waits == [1.0, 3.0, 3.0]
 
 
 @respx.mock

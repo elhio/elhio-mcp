@@ -63,6 +63,7 @@ An analysis through the API can take a minute for a video. analyze_media can run
 background task, so a client that asks for one gets a handle straight away and collects
 the result when it is ready, rather than waiting. If the wait times out either way, the
 error names a prediction id: call get_prediction with it later to collect the result.
+Analyzing the file again instead would start a second analysis and charge for it.
 
 Use estimate_tokens first when cost matters. Use submit_feedback when a human has
 established that a score was wrong.

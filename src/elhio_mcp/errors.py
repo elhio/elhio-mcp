@@ -121,9 +121,9 @@ def to_tool_error(exc: ElhioError) -> ToolError:
         )
     if isinstance(exc, ElhioTimeoutError):
         return ToolError(
-            f"Processing did not finish in time for prediction {exc.prediction_id}. It "
-            "may still complete: call get_prediction with that id in a little while, "
-            "or retry with a larger timeout."
+            f"{exc}. The prediction may still complete: call get_prediction with id "
+            f"{exc.prediction_id} in a minute or so. Do not submit the media again, "
+            "which would start and charge a second analysis."
         )
 
     if isinstance(exc, ElhioAuthError):
