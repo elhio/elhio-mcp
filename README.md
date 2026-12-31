@@ -164,7 +164,8 @@ project you have open. The core variables are:
 | `ELHIO_MCP_AUTH_TOKEN` | — | Bearer token every request to the HTTP transport must carry. |
 
 `ELHIO_MCP_DEFAULT_POLL_TIMEOUT` bounds only the wait for processing. Each request to the API also has its own 
-`ELHIO_TIMEOUT` and `ELHIO_MAX_RETRIES`, so a call can run for several minutes when the network stops answering.
+`ELHIO_TIMEOUT` and `ELHIO_MAX_RETRIES`, so a call can run for several minutes when the network stops answering or 
+the API's rate limit refuses a request.
 
 ### Running over HTTP
 

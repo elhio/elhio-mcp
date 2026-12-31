@@ -80,9 +80,11 @@ def register(mcp: FastMCP) -> None:
             space_id: Restrict to one space.
             statuses: Restrict to certain statuses. Valid values are
                 `pending_upload`, `processing`, `completed`, `failed`, `canceled`.
-            start_date: Only predictions created on or after this ISO 8601 date.
-            end_date: Only predictions created before this ISO 8601 date. A bare date
-                means the start of that day, so give the day after to include it.
+            start_date: Only predictions created at or after this ISO 8601 time. A time
+                without an offset is UTC; add one, such as `+02:00`, for local time. A
+                date alone starts with that day in UTC.
+            end_date: Only predictions created at or before this time, in the same
+                forms. A date alone includes that whole day in UTC.
             limit: Page size, from 1 to 100.
             skip: How many records to skip, for paging.
 

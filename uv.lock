@@ -696,16 +696,16 @@ wheels = [
 
 [[package]]
 name = "elhio"
-version = "0.1.1"
+version = "0.1.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "pydantic" },
     { name = "python-dotenv" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4f/9d/fb6159d2af7de3f1d1a1adb6614fc6d072ffdb9ec65c21618d12c2677978/elhio-0.1.1.tar.gz", hash = "sha256:e34b6bfa19eea299476e1ef4490206596fcc163db2d1383d47965ecc106b3bc7", size = 251345, upload-time = "2026-12-23T23:32:09.352Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/99/4b/9aff92dea3e36031d4419de9bfbbea10f8e073a9419e30c37e2786dc4df9/elhio-0.1.2.tar.gz", hash = "sha256:1bf7e9e4f57a59d2333b12ad28a823c93a7dda77ab0cca3e9e1213817432382d", size = 256670, upload-time = "2026-12-31T14:05:22.136Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/bc/1144a833048662f3178ef3862414821e76c01dd876a6db7ed7f40422ad10/elhio-0.1.1-py3-none-any.whl", hash = "sha256:53f32bdb485cad826bd51c5ea564a0517901fe3c93f9e32cbacf5e1bb945033b", size = 95457, upload-time = "2026-12-23T23:32:08.173Z" },
+    { url = "https://files.pythonhosted.org/packages/99/13/4ac7bbc875b5cd7d9df7da0961ea02e33f3b3e10f378f6d39f821cc50669/elhio-0.1.2-py3-none-any.whl", hash = "sha256:3174e504772770403cce53d2a25f39cdcffc3a63fe543048a26e2e2284a88921", size = 97789, upload-time = "2026-12-31T14:05:20.758Z" },
 ]
 
 [package.optional-dependencies]
@@ -715,7 +715,7 @@ local = [
 
 [[package]]
 name = "elhio-local"
-version = "0.1.1"
+version = "0.1.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -727,14 +727,14 @@ dependencies = [
     { name = "pillow" },
     { name = "pillow-heif" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f5/16/6fd12fc2ace0430e74fb7bf8a26f927d233c2462ce24021d46d19d00ea8b/elhio_local-0.1.1.tar.gz", hash = "sha256:95a545990b02d5fba2db4b03a270be37bb1d00f9f9dc74ccacadd559ebb0c4fa", size = 7264929, upload-time = "2026-12-23T23:31:28.176Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/51/7d/d3a35f613f73331f9a87efba13ca96208fed618d6a1b3a06d802b9502096/elhio_local-0.1.2.tar.gz", hash = "sha256:8b0ed3d5c99ca0caa79e7d4d2170086fbc49bcc5aa5cdd508d5e11321ea92674", size = 7264922, upload-time = "2026-12-31T14:04:49.763Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1f/9d/1935d727ba267f890785a9912ba94fa07e08449f363a981c2cc68684b81d/elhio_local-0.1.1-py3-none-any.whl", hash = "sha256:169a1934a593cdb353f8d4cf0a27d3f334a2c323bc7f020dcf4e52b62eb3bb60", size = 7269883, upload-time = "2026-12-23T23:31:25.864Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/0f/4e5051641facaa4ab21e6b36c2de01f6d86b99abab9d68e0897315d38403/elhio_local-0.1.2-py3-none-any.whl", hash = "sha256:447809356c4a00c04e1bafbcf610a6812537cfd0d08f8bd7e3f4f46b58b2c789", size = 7269883, upload-time = "2026-12-31T14:04:47.725Z" },
 ]
 
 [[package]]
 name = "elhio-mcp"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "elhio" },
@@ -763,8 +763,8 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "elhio", specifier = ">=0.1.1,<0.2" },
-    { name = "elhio", extras = ["local"], marker = "extra == 'local'", specifier = ">=0.1.1,<0.2" },
+    { name = "elhio", specifier = ">=0.1.2,<0.2" },
+    { name = "elhio", extras = ["local"], marker = "extra == 'local'", specifier = ">=0.1.2,<0.2" },
     { name = "fastmcp", extras = ["tasks"], specifier = ">=4.1.2,<5" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pydantic-settings", specifier = ">=2.7" },
@@ -1104,7 +1104,7 @@ name = "librt"
 version = "0.17.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "mypy-extensions" },
+    { name = "mypy-extensions", marker = "python_full_version < '3.15' or platform_python_implementation != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/ed/82/9b31a8cd0fe33fde43132f43d2dab766976afc0d3d0763ea6082c4385b22/librt-0.17.0.tar.gz", hash = "sha256:fd18d1f708f78577556a7d76505048b9e3ad6ff61b8d9c91616a5a3f1e6c770b", size = 240190, upload-time = "2026-11-19T14:10:49.327Z" }
 wheels = [

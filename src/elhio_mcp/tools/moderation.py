@@ -11,6 +11,10 @@ The lifecycle itself is not reimplemented here. `AsyncElhioClient.analyze` alrea
 create, upload, confirm, poll and fetch, and it is the code path the client's own test
 suite covers.
 
+The client paces the polling too, and waits out a status check the API's rate limit
+refuses instead of failing the analysis. The API counts those checks per user, or per
+organization for service accounts, so the limit is shared with other integrations.
+
 Examples:
     ```python
     result = await analyze_media("/srv/uploads/photo.jpg")
@@ -24,9 +28,16 @@ import asyncio
 from datetime import timedelta
 from typing import Annotated, Literal, Optional
 
-from elhio import ElhioError, TokenEstimate
+from elhio import (
+    ElhioConnectionError,
+    ElhioError,
+    ElhioRateLimitError,
+    ElhioServerError,
+    TokenEstimate,
+)
 from fastmcp import FastMCP
 from fastmcp.dependencies import Progress, Shared
+from fastmcp.exceptions import ToolError
 from fastmcp.utilities.tasks import TaskConfig
 from pydantic import Field
 
@@ -38,8 +49,8 @@ from ..settings import ElhioMCPSettings, get_settings
 
 __all__ = ["register"]
 
-#: The time in seconds to wait between status checks when polling the API.
-_POLL_INTERVAL = 2.0
+#: The seconds a caller's `timeout` must exceed.
+_MIN_TIMEOUT = 2.0
 
 
 def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
@@ -53,8 +64,10 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
             is registered, so the two decisions have to agree.
     """
     settings = settings or get_settings()
+    # the client checks a long analysis only every five seconds, so polling its task
+    # more often gains little and spends the global rate limit
     task_config = (
-        TaskConfig(mode="optional", poll_interval=timedelta(seconds=2))
+        TaskConfig(mode="optional", poll_interval=timedelta(seconds=5))
         if settings.enable_tasks
         else None
     )
@@ -68,7 +81,7 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
         space_id: Optional[str] = None,
         engine: Optional[Literal["api", "local"]] = None,
         timeout: Optional[
-            Annotated[float, Field(gt=_POLL_INTERVAL, allow_inf_nan=False)]
+            Annotated[float, Field(gt=_MIN_TIMEOUT, allow_inf_nan=False)]
         ] = None,
         handle: ElhioClientHandle = Shared(elhio_client),
         progress: Progress = Progress(),
@@ -86,7 +99,8 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
                 Defaults to the server's configured engine.
             timeout: Seconds to wait for processing, more than 2. Defaults to the
                 server setting. It bounds the processing wait only, so a network that
-                stops answering can hold the call for longer.
+                stops answering, or a request the API's rate limit refuses, can hold
+                the call for longer.
 
         Returns:
             One score per detection target, each with the target it is for, a score
@@ -123,9 +137,15 @@ def register(mcp: FastMCP, settings: Optional[ElhioMCPSettings] = None) -> None:
                 filename=name,
                 space_id=space_id,
                 engine=engine,
-                poll_interval=_POLL_INTERVAL,
                 timeout=wait_for,
             )
+        except (ElhioRateLimitError, ElhioServerError, ElhioConnectionError) as exc:
+            # these can end the call after the prediction was created, or completed
+            raise ToolError(
+                f"{to_tool_error(exc)} A prediction may already exist for this media: "
+                "check list_predictions before submitting it again, which would be "
+                "charged a second time."
+            ) from exc
         except ElhioError as exc:
             raise to_tool_error(exc) from exc
         await progress.increment()
