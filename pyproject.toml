@@ -1,6 +1,6 @@
 [project]
 name = "elhio-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "An MCP server that lets AI agents moderate media and detect AI-generated content via the Elhio API"
 readme = "README.md"
 requires-python = ">=3.11"

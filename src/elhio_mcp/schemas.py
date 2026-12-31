@@ -9,6 +9,8 @@ on: presigned upload data, runner and predictor ids, who owns the prediction.
 A score carries Elhio's verdict on one detection target in `label`, beside the number
 it rests on. What to do with the media is left to the person the agent works for.
 
+Every time is in UTC with its zone, as the client gives it: `2026-10-21T07:00:00Z`.
+
 Examples:
     ```python
     from elhio_mcp.schemas import AnalysisResult
@@ -20,8 +22,8 @@ Examples:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from typing import Annotated, Any, Dict, List, Optional
+from datetime import datetime
+from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from elhio import (
@@ -33,28 +35,9 @@ from elhio import (
     PredictionScore,
     PredictionStatus,
 )
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import BaseModel, Field
 
 __all__ = ["AnalysisResult", "ListPage", "PredictionSummary"]
-
-
-def _as_utc(value: datetime) -> datetime:
-    """
-    Mark a timestamp without an offset as UTC.
-
-    Args:
-        value: A timestamp as the API returned it.
-
-    Returns:
-        The same moment with an explicit UTC offset. The API sends UTC without one,
-        which is not valid RFC 3339 and fails a client that checks the output
-        schema's `date-time` format.
-    """
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
-
-
-#: A timestamp that always serializes with its UTC offset.
-UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
 class AnalysisResult(BaseModel):
@@ -78,8 +61,8 @@ class AnalysisResult(BaseModel):
             the on-device engine.
         media_url: A signed link to the stored media. It is `null` for the on-device
             engine and for a prediction whose media is not kept.
-        media_expires_at: When Elhio deletes the prediction's files, for one whose
-            media is not kept.
+        media_expires_at: When Elhio deletes the prediction's files, in UTC, for one
+            whose media is not kept.
     """
 
     engine: Engine
@@ -89,7 +72,7 @@ class AnalysisResult(BaseModel):
     picture_url: Optional[str] = None
     overlays: List[PredictionOverlay] = Field(default_factory=list)
     media_url: Optional[str] = None
-    media_expires_at: Optional[UtcDatetime] = None
+    media_expires_at: Optional[datetime] = None
 
     @classmethod
     def from_detection(cls, detection: DetectionResult) -> AnalysisResult:
@@ -114,7 +97,7 @@ class PredictionSummary(BaseModel):
         id: The prediction id.
         status: One of `pending_upload`, `processing`, `completed`, `failed`,
             `canceled`.
-        created_at: When the prediction was created.
+        created_at: When the prediction was created, in UTC.
         media_type: The MIME type that was analyzed.
         space_id: The space that processed it, or `null` for a lab's prediction.
         space_name: The name of that space.
@@ -129,13 +112,13 @@ class PredictionSummary(BaseModel):
         overlays: The overlays Elhio made with the prediction, heatmap first.
         media_url: A signed link to the stored media, or `null` for a prediction whose
             media is not kept and once the files are gone.
-        media_expires_at: When Elhio deletes the prediction's files, for one whose
-            media is not kept.
+        media_expires_at: When Elhio deletes the prediction's files, in UTC, for one
+            whose media is not kept.
     """
 
     id: UUID
     status: PredictionStatus
-    created_at: Optional[UtcDatetime] = None
+    created_at: Optional[datetime] = None
     media_type: Optional[MediaType] = None
     space_id: Optional[UUID] = None
     space_name: Optional[str] = None
@@ -146,7 +129,7 @@ class PredictionSummary(BaseModel):
     picture_url: Optional[str] = None
     overlays: List[PredictionOverlay] = Field(default_factory=list)
     media_url: Optional[str] = None
-    media_expires_at: Optional[UtcDatetime] = None
+    media_expires_at: Optional[datetime] = None
 
     @classmethod
     def from_detail(cls, detail: PredictionDetail) -> PredictionSummary:

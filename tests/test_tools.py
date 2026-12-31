@@ -57,11 +57,7 @@ async def test_analyze_media_runs_the_whole_lifecycle(client, png):
 
 @respx.mock
 async def test_the_pace_of_polling_is_the_clients(client, png, waits):
-    """
-    Verify that analyze_media passes no interval of its own, so the client's schedule
-    of a second, then half as long again each time up to five seconds, paces the status
-    checks.
-    """
+    """Verify that the client's backoff paces the status checks."""
     routes = mock_lifecycle()
     routes["status"].side_effect = [
         httpx.Response(200, json=status_response("processing")),

@@ -11,12 +11,9 @@ The lifecycle itself is not reimplemented here. `AsyncElhioClient.analyze` alrea
 create, upload, confirm, poll and fetch, and it is the code path the client's own test
 suite covers.
 
-The pace of the polling is the client's too, so no interval is passed. It checks after
-a second and then less and less often, up to every five seconds, and waits out a check
-that fails, such as one the API's rate limit refuses, instead of failing an analysis
-that is still running. The API counts status checks per user, or per organization for
-service accounts, so a fixed, fast pace here would use up a limit other integrations
-share.
+The client paces the polling too, and waits out a status check the API's rate limit
+refuses instead of failing the analysis. The API counts those checks per user, or per
+organization for service accounts, so the limit is shared with other integrations.
 
 Examples:
     ```python
@@ -52,8 +49,7 @@ from ..settings import ElhioMCPSettings, get_settings
 
 __all__ = ["register"]
 
-#: The seconds a caller's `timeout` must exceed, published as the tool schema's
-#: exclusive minimum.
+#: The seconds a caller's `timeout` must exceed.
 _MIN_TIMEOUT = 2.0
 
 

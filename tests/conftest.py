@@ -63,9 +63,14 @@ def png_bytes() -> bytes:
     )
 
 
+def api_time(moment: datetime) -> str:
+    """A time as the API answers it: in UTC with a `Z`."""
+    return moment.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
 def _now() -> str:
-    """The current UTC time as an ISO-8601 string."""
-    return datetime.now(UTC).isoformat()
+    """The current time as the API answers it."""
+    return api_time(datetime.now(UTC))
 
 
 def create_response(**overrides: Any) -> Dict[str, Any]:
@@ -284,7 +289,7 @@ def share_response(**overrides: Any) -> Dict[str, Any]:
     payload: Dict[str, Any] = {
         "id": str(SHARE_ID),
         "created_at": _now(),
-        "expired_at": (datetime.now(UTC) + timedelta(days=7)).isoformat(),
+        "expired_at": api_time(datetime.now(UTC) + timedelta(days=7)),
         "prediction_id": str(PREDICTION_ID),
         "target_id": str(TARGET_ID),
         "expires_in": 7,
